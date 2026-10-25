@@ -43,6 +43,8 @@ const items = computed<NavigationMenuItem[]>(() => [
         <UNavigationMenu :items="items" />
 
         <template #right>
+            <LandingDisplayControls v-if="route.path === '/'" />
+
             <UColorModeButton />
 
             <UButton

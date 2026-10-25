@@ -95,6 +95,90 @@ Run the viewport regression checks with:
 pnpm exec playwright test tests/home-viewport.spec.ts --project=chromium
 ```
 
+## Landing-page display preferences
+
+On `/`, a native **Privacy & preferences** modal dims the background and explains
+essential storage separately from optional analytics/personalization preferences.
+**Accept & Continue** and **Reject optional & Continue** have equal visual
+prominence. Either action honors the visibly optional, prechecked **Enter
+fullscreen** checkbox and requests fullscreen directly from the click if selected.
+Closing the dialog or pressing Escape does not change the privacy choice or
+request fullscreen. The header provides privacy-preferences and fullscreen controls.
+
+The optional-storage choice is recorded as `accepted` or `rejected` under
+`tulasi:optional-storage-choice:v1` in `sessionStorage`, separately from fullscreen
+and dismissal. It lasts for the tab session; the privacy control reopens the
+dialog to review/change it. This versioned key is the future integration point,
+**not an enforcement mechanism or a compliance-grade consent audit record**.
+No service currently reads it to enable/block storage or tracking. Future
+integrations must validate its value, treat absent/invalid values as no consent,
+and apply it before optional resources load. Storage errors are reported and
+the current choice remains available in memory.
+
+The welcome dismissal is stored under `tulasi:landing-welcome:v1` in
+`sessionStorage`: once per tab session, including reloads and client navigation.
+Browsers may copy session storage when duplicating tabs or restore it when
+restoring sessions; this is not a once-per-browser-session guarantee.
+If storage is blocked, a warning is displayed and an in-memory dismissal lasts
+for the current app lifecycle. No authentication material is stored there.
+
+Fullscreen is never requested on load, on a stored preference, or after a user
+exits. Unsupported browsers (notably whole-page fullscreen on iPhone Safari)
+show an explanation and allow normal browsing. Request/exit failures are
+reported rather than retried automatically. Browser exit events update the
+toggle, and leaving `/` exits only a fullscreen session owned by this feature,
+including a request that finishes after navigation. Existing viewport sizing
+and the embedded preview remain unchanged.
+
+### Storage inventory and release prerequisites
+
+The dialog is a **preference-recording interface, not an implemented consent
+enforcement system**. Its visible copy states that it saves the choice only and
+does not enable/block cookies, analytics or the embedded website. It does not
+clear or reconfigure authentication/security storage. Generic optional-storage
+categories are future-facing; no analytics integration was identified in the
+inspected application source. Do not remove that disclosure until real
+integrations enforce both acceptance and rejection.
+
+Source/dependency inspection identified:
+
+| Storage | Owner / purpose | Boundary |
+| --- | --- | --- |
+| `csrf-token` cookie | Configured `@csrf-armor/nuxt` module; CSRF protection | Verify actual response attributes and lifecycle in deployment |
+| `nuxt-color-mode` localStorage | Nuxt color mode; selected display theme | An explicit preference, not an authentication token |
+| `tulasi:landing-welcome:v1` sessionStorage | This feature; tab-scoped welcome dismissal | Does not authorize future fullscreen requests |
+| `tulasi:optional-storage-choice:v1` sessionStorage | This feature; optional-storage preference for later integration | Records a choice only; no tracking enforcement |
+| Unknown gateway/SSO storage | Deployment access gateway, if configured | Not implemented or controlled by this repository |
+| Unknown embedded-site storage/tracking | The immediately loaded `https://tulasi.network` iframe | Cross-origin behavior is not governed by this dialog |
+
+**Before production rollout**, inventory cookies, other browser storage and
+tracking requests in an authorized deployment: before login, during SSO, after
+login/logout, and within the embedded site. Record names/purpose/issuer,
+lifetimes and security attributes, **not token values or credentials**. Verify
+the gateway's actual session policy and jurisdiction-specific notice/consent
+requirements with the operator. Local tests do not certify these external
+systems or their privacy compliance.
+
+Necessary session, gateway/SSO and CSRF storage must remain independent of any
+future optional-cookie rejection. If optional tracking is identified, disclose
+its actual purpose and implement real acceptance/rejection and withdrawal
+before enabling it. In particular, an optional tracking iframe must not load
+before consent; a later rejection cannot undo requests already made. That
+preview-gating change requires an explicit decision and is not implemented here.
+Browser-level blocking of all cookies is different and can prevent
+cookie-authenticated sessions from working.
+
+Run the landing display and existing viewport checks together:
+
+```bash
+pnpm exec playwright test tests/landing-display.spec.ts tests/home-viewport.spec.ts --project=chromium
+```
+
+The display tests include real Chromium fullscreen entry/exit and simulated
+unsupported, rejected, delayed and externally owned fullscreen states.
+Verify supported desktop/Android browsers and the iPhone/iPad fallback behavior
+on actual target devices before rollout.
+
 ## Renovate integration
 
 Install [Renovate GitHub app](https://github.com/apps/renovate/installations/select_target) on your repository and you are good to go.

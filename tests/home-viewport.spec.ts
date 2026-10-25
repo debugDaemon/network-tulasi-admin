@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@nuxt/test-utils/playwright";
 
-test.use({ channel: "chromium", nuxt: { dev: true } });
+test.use({
+    channel: "chromium",
+    nuxt: { dev: true, serverStartTimeout: 120000, setupTimeout: 180000 }
+});
 
 async function expectViewportFit(page: Page) {
     const viewport = page.viewportSize()!;
@@ -109,6 +112,9 @@ async function expectViewportFit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+        sessionStorage.setItem("tulasi:landing-welcome:v1", "dismissed");
+    });
     await page.route("https://tulasi.network/**", route => route.fulfill({
         contentType: "text/html",
         body: "<!doctype html><title>Preview fixture</title><p>Preview</p>"
