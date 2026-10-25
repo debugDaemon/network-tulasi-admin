@@ -1,0 +1,174 @@
+<script lang="ts">
+export type PreviewStatus = "Live" | "Down" | "Init";
+</script>
+
+<script setup lang="ts">
+const props = withDefaults(defineProps<{
+    status?: PreviewStatus;
+    users?: number;
+    src?: string;
+    url?: string;
+}>(), {
+    status: "Live",
+    users: 10,
+    src: "https://tulasi.network",
+    url: "tulasi.network"
+});
+
+const statusDotClass: Record<PreviewStatus, string> = {
+    Live: "status-success animate-pulse",
+    Down: "status-error",
+    Init: "status-warning"
+};
+</script>
+
+<template>
+    <div data-preview-stage>
+        <div data-preview-panel :data-status="props.status">
+            <div data-preview-legend>
+                <span class="inline-flex items-center gap-2">
+                    <span class="status status-md" :class="statusDotClass[props.status]" aria-hidden="true" />
+                    <span><span class="max-sm:sr-only">Status: </span>{{ props.status }}</span>
+                </span>
+                <span data-preview-url>url: {{ props.url }}</span>
+                <span>Users: {{ props.users }}</span>
+            </div>
+            <!-- <USkeleton class="border border-gray-500 h-full w-full" /> -->
+            <iframe class="block w-full rounded-md" :src="props.src" title="Production Page" />
+        </div>
+    </div>
+</template>
+
+<style scoped lang="scss">
+// Bound the space available to the frame and its internal toolbar.
+[data-preview-stage] {
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+// Fit the preview and toolbar inside a translucent, cloudy glass frame tinted by status.
+[data-preview-panel] {
+    flex: none;
+    width: min(100cqw, calc((100cqh - 46px) * 16 / 9 + 18px));
+    padding: 8px;
+    border: 1px solid var(--preview-tint-border);
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, var(--preview-tint-strong), var(--preview-tint-soft));
+    backdrop-filter: blur(16px);
+}
+
+// Live: soft cloudy green.
+[data-preview-panel][data-status="Live"] {
+    --preview-tint-strong: rgb(74 222 128 / 32%);
+    --preview-tint-soft: rgb(187 247 208 / 20%);
+    --preview-tint-border: rgb(74 222 128 / 45%);
+}
+
+// Down: soft cloudy red.
+[data-preview-panel][data-status="Down"] {
+    --preview-tint-strong: rgb(248 113 113 / 32%);
+    --preview-tint-soft: rgb(254 202 202 / 20%);
+    --preview-tint-border: rgb(248 113 113 / 45%);
+}
+
+// Init: soft cloudy yellow.
+[data-preview-panel][data-status="Init"] {
+    --preview-tint-strong: rgb(250 204 21 / 32%);
+    --preview-tint-soft: rgb(254 240 138 / 20%);
+    --preview-tint-border: rgb(250 204 21 / 45%);
+}
+
+// Live in dark mode: deeper green so the frame doesn't glow against dark surfaces.
+:global(.dark) [data-preview-panel][data-status="Live"] {
+    --preview-tint-strong: rgb(22 163 74 / 30%);
+    --preview-tint-soft: rgb(20 83 45 / 22%);
+    --preview-tint-border: rgb(34 197 94 / 40%);
+}
+
+// Down in dark mode: deeper red.
+:global(.dark) [data-preview-panel][data-status="Down"] {
+    --preview-tint-strong: rgb(220 38 38 / 30%);
+    --preview-tint-soft: rgb(127 29 29 / 22%);
+    --preview-tint-border: rgb(239 68 68 / 40%);
+}
+
+// Init in dark mode: deeper amber.
+:global(.dark) [data-preview-panel][data-status="Init"] {
+    --preview-tint-strong: rgb(202 138 4 / 30%);
+    --preview-tint-soft: rgb(113 63 18 / 22%);
+    --preview-tint-border: rgb(234 179 8 / 40%);
+}
+
+// Keep the embedded viewport itself at 16:9, independent of frame decoration.
+iframe {
+    aspect-ratio: 16 / 9;
+}
+
+// Keep all labels inside the taller top band, with the URL truly centered.
+[data-preview-legend] {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+    color: var(--ui-text);
+}
+
+// Emphasize the centered address without making it a navigation control.
+[data-preview-url] {
+    font-weight: 500;
+}
+
+// Align the user count with the right edge of the preview.
+[data-preview-legend] > :last-child {
+    text-align: right;
+}
+
+@media (min-width: 1024px) {
+    // Keep any unused fitting space on the left, never between the panel and right edge.
+    [data-preview-stage] {
+        justify-content: flex-end;
+    }
+
+    // Open the frame on the right so the iframe is flush with the screen edge; only the left side adds width (8px padding + 1px border).
+    [data-preview-panel] {
+        width: min(100cqw, calc((100cqh - 46px) * 16 / 9 + 9px));
+        padding-right: 0;
+        border-right: 0;
+    }
+
+    // Square the right corners where frame and iframe meet the screen edge.
+    [data-preview-panel],
+    iframe {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+
+    // Inset the user count from the screen edge, mirroring the frame's left padding.
+    [data-preview-legend] {
+        padding-right: 8px;
+    }
+}
+
+@media (max-width: 1023px) and (max-height: 600px) {
+    // Keep the toolbar readable when height constraints make the iframe narrow.
+    [data-preview-panel] {
+        width: 100cqw;
+    }
+
+    // Center the height-limited 16:9 iframe beneath the full-width toolbar.
+    iframe {
+        width: min(100%, calc((100cqh - 46px) * 16 / 9));
+        margin-inline: auto;
+    }
+}
+</style>

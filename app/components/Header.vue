@@ -1,3 +1,32 @@
+<script setup lang="ts">
+import type { NavigationMenuItem } from "@nuxt/ui";
+
+const route = useRoute();
+
+const items = computed<NavigationMenuItem[]>(() => [
+    {
+        label: "Docs",
+        to: "/docs/getting-started",
+        active: route.path.startsWith("/docs/getting-started")
+    },
+    {
+        label: "Components",
+        to: "/docs/components",
+        active: route.path.startsWith("/docs/components")
+    },
+    {
+        label: "Figma",
+        to: "https://go.nuxt.com/figma-ui",
+        target: "_blank"
+    },
+    {
+        label: "Releases",
+        to: "https://github.com/nuxt/ui/releases",
+        target: "_blank"
+    }
+]);
+</script>
+
 <template>
     <UHeader>
         <template #left>
@@ -8,8 +37,10 @@
                 <AppLogo class="w-auto h-6 shrink-0" />
             </NuxtLink>
 
-            <TemplateMenu />
+            <!-- <TemplateMenu /> -->
         </template>
+
+        <UNavigationMenu :items="items" />
 
         <template #right>
             <UColorModeButton />
@@ -22,6 +53,17 @@
                 color="neutral"
                 variant="ghost"
             />
+
+            <UButton
+                to="https://nuxt.com"
+                target="_blank"
+                :ui="daisy('btn btn-secondary')"
+                aria-label="Nuxt"
+                color="neutral"
+                variant="ghost"
+            >
+                Refresh
+            </UButton>
         </template>
     </UHeader>
 </template>

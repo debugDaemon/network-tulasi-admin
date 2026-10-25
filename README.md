@@ -59,6 +59,42 @@ pnpm preview
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
 
+## Home page layout
+
+The home page opts into a viewport-height layout through `fitViewport` page
+metadata. Its header and footer remain visible while the hero fills the remaining
+height. CSS dynamic viewport units handle window and fullscreen resizing without
+reloading the page. Other routes retain normal document scrolling.
+Below the desktop breakpoint (1024px), the hero stacks its iframe beneath the
+text and actions, including in mobile landscape.
+On desktop the hero uses approximately 40/60 text/preview columns, with the text
+aligned to the header container and the preview flush to the right viewport edge.
+The preview lives in `app/components/HomePreview.vue`, which also exports the
+`PreviewStatus` type (`"Live" | "Down" | "Init"`). The iframe keeps a fixed 16:9
+aspect ratio in normal and fullscreen modes. CSS fits its cloudy, blurred frame
+into the available area without resize listeners or iframe reloads.
+Height-limited windows can leave space to the frame's left. The frame tint
+follows the status: green for Live, red for Down, yellow for Init, with deeper
+tints in dark mode. The frame's taller top band shows the status with a daisyUI
+status dot, `url: tulasi.network` centered in medium weight, and the user count.
+On desktop the frame is open on the right, so the iframe is flush with the
+viewport edge with square right corners. The left label lines up with the
+iframe and the user count is inset 8px. On mobile the iframe stays inset inside
+the frame. The page passes static placeholder `status` and `users` props, not
+live health or analytics data. This sizes the iframe, not the embedded
+website's zoom level.
+
+The embedded website remains an interactive iframe; its internal scrolling is
+independent of the non-scrolling outer page. Feature and CTA sections remain
+commented out. Component styles use scoped SCSS, compiled with the Sass
+development dependency; the shared Tailwind/daisyUI stylesheet remains global.
+
+Run the viewport regression checks with:
+
+```bash
+pnpm exec playwright test tests/home-viewport.spec.ts --project=chromium
+```
+
 ## Renovate integration
 
 Install [Renovate GitHub app](https://github.com/apps/renovate/installations/select_target) on your repository and you are good to go.
