@@ -5,25 +5,25 @@ const route = useRoute();
 
 const items = computed<NavigationMenuItem[]>(() => [
     {
-        label: "Docs",
+        label: "News",
         to: "/docs/getting-started",
         active: route.path.startsWith("/docs/getting-started")
     },
     {
-        label: "Components",
+        label: "Media",
         to: "/docs/components",
         active: route.path.startsWith("/docs/components")
     },
     {
-        label: "Figma",
+        label: "Network",
         to: "https://go.nuxt.com/figma-ui",
         target: "_blank"
-    },
-    {
-        label: "Releases",
-        to: "https://github.com/nuxt/ui/releases",
-        target: "_blank"
     }
+    // {
+    //     label: "Releases",
+    //     to: "https://github.com/nuxt/ui/releases",
+    //     target: "_blank"
+    // }
 ]);
 </script>
 
@@ -43,7 +43,7 @@ const items = computed<NavigationMenuItem[]>(() => [
         <UNavigationMenu :items="items" />
 
         <template #right>
-            <LandingDisplayControls v-if="route.path === '/'" />
+            <slot name="display" />
 
             <UColorModeButton />
 

@@ -2,10 +2,11 @@
 definePageMeta({
     fitViewport: true
 });
+const landingEntered = useState("landing-welcome-dismissed", () => false);
 </script>
 
 <template>
-    <div class="h-full min-h-0 py-2">
+    <div v-if="landingEntered" class="h-full min-h-0 py-2">
         <UPageHero
             as="section"
             data-home-hero
@@ -13,11 +14,11 @@ definePageMeta({
             class="h-full min-h-0 overflow-hidden"
             :ui="{
                 container: 'h-full min-h-0 max-w-none grid grid-rows-[auto_minmax(0,1fr)] gap-3 py-3 sm:gap-4 sm:py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-1 lg:gap-6 lg:py-6',
-                wrapper: 'min-w-0',
+                wrapper: 'min-w-0 text-center lg:text-left',
                 title: 'text-2xl sm:text-3xl lg:text-4xl',
                 description: 'mt-2 text-sm sm:text-base sm:leading-normal',
                 footer: 'mt-3',
-                links: 'gap-2',
+                links: 'justify-center gap-2 lg:justify-start',
             }"
             :links="[{
                 label: 'Login',
@@ -112,7 +113,7 @@ definePageMeta({
         }
     }
 
-    @media (max-height: 600px) {
+    @media (max-height: 720px) {
         // Reduce grid spacing so short windows retain room for the preview.
         :deep([data-slot="container"]) {
             gap: 0.5rem;
@@ -142,6 +143,18 @@ definePageMeta({
         :deep([data-slot="container"]) {
             grid-template-columns: minmax(0, 1fr);
             grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        :deep([data-slot="wrapper"]) {
+            width: 100%;
+            max-width: 40rem;
+            margin-inline: auto;
+        }
+    }
+
+    @media (max-width: 639px) {
+        :deep([data-slot="container"]) {
+            padding-top: 2rem;
         }
     }
 }

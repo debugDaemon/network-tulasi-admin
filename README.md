@@ -66,7 +66,8 @@ metadata. Its header and footer remain visible while the hero fills the remainin
 height. CSS dynamic viewport units handle window and fullscreen resizing without
 reloading the page. Other routes retain normal document scrolling.
 Below the desktop breakpoint (1024px), the hero stacks its iframe beneath the
-text and actions, including in mobile landscape.
+centered text and actions, including in mobile landscape. The preferences dialog
+uses a narrower card with compact spacing below this breakpoint.
 On desktop the hero uses approximately 40/60 text/preview columns, with the text
 aligned to the header container and the preview flush to the right viewport edge.
 The preview lives in `app/components/HomePreview.vue`, which also exports the
@@ -81,8 +82,10 @@ On desktop the frame is open on the right, so the iframe is flush with the
 viewport edge with square right corners. The left label lines up with the
 iframe and the user count is inset 8px. On mobile the iframe stays inset inside
 the frame. The page passes static placeholder `status` and `users` props, not
-live health or analytics data. This sizes the iframe, not the embedded
-website's zoom level.
+live health or analytics data. On mobile and tablet, the embedded site uses a
+1024-by-576 viewport scaled to fit the frame, so its content reads as a website
+preview rather than an enlarged mobile page. A ResizeObserver updates only the
+scale when the frame resizes; desktop rendering remains unchanged.
 
 The embedded website remains an interactive iframe; its internal scrolling is
 independent of the non-scrolling outer page. Feature and CTA sections remain
@@ -97,30 +100,45 @@ pnpm exec playwright test tests/home-viewport.spec.ts --project=chromium
 
 ## Landing-page display preferences
 
-On `/`, a native **Privacy & preferences** modal dims the background and explains
-essential storage separately from optional analytics/personalization preferences.
+On the first `/` visit without a saved preference, a server-rendered Nuxt UI `UModal`
+shows **Privacy & preferences** before the landing page. The header, hero,
+footer and preview iframe are not mounted or requested until the user continues.
+The modal explains essential storage separately from optional preferences.
 **Accept & Continue** and **Reject optional & Continue** have equal visual
 prominence. Either action honors the visibly optional, prechecked **Enter
 fullscreen** checkbox and requests fullscreen directly from the click if selected.
-Closing the dialog or pressing Escape does not change the privacy choice or
-request fullscreen. The header provides privacy-preferences and fullscreen controls.
+Closing the dialog, clicking outside it or pressing Escape records **rejection**
+and continues without requesting fullscreen. The header provides
+privacy-preferences and fullscreen controls on tablet and desktop (640px and
+wider); both header buttons are hidden on mobile to keep the header uncluttered.
 
-The optional-storage choice is recorded as `accepted` or `rejected` under
-`tulasi:optional-storage-choice:v1` in `sessionStorage`, separately from fullscreen
-and dismissal. It lasts for the tab session; the privacy control reopens the
-dialog to review/change it. This versioned key is the future integration point,
+When fullscreen is selected, the landing page mounts only after the browser's
+fullscreen request settles, so its first appearance is fullscreen if granted.
+If unchecked, unsupported or denied, the page opens normally; failed requests
+show an error. The modal actions cannot be repeated or dismissed while the
+request is pending. Navigating away remains possible and cleans up late requests.
+This gate also excludes landing content from the initial server HTML; JavaScript
+is required to enter on a first visit. Saved preferences are read on the server,
+so returning visitors see the landing page without a popup flash or fullscreen request.
+The landing route is server-rendered per request, not pre-rendered or shared-cache
+HTML, because its initial gate depends on this cookie. Deploy it with the Nuxt
+server; static-only generation cannot provide this per-visitor server behavior.
+
+The `tulasi-landing-preferences-v2` first-party cookie records the optional-storage
+choice (`accepted` or `rejected`), fullscreen checkbox preference and expiry.
+It lasts **180 days from the most recent choice**, across reloads, tabs and browser
+restarts. This is a renewal policy, not a universal legal standard. Expired,
+invalid or deleted preferences show the dialog again. The privacy control reopens
+the dialog to review/change the choice and renew its expiry. The cookie uses
+`SameSite=Lax`, path `/`, and `Secure` in production.
+This versioned key is the future integration point,
 **not an enforcement mechanism or a compliance-grade consent audit record**.
 No service currently reads it to enable/block storage or tracking. Future
 integrations must validate its value, treat absent/invalid values as no consent,
-and apply it before optional resources load. Storage errors are reported and
-the current choice remains available in memory.
-
-The welcome dismissal is stored under `tulasi:landing-welcome:v1` in
-`sessionStorage`: once per tab session, including reloads and client navigation.
-Browsers may copy session storage when duplicating tabs or restore it when
-restoring sessions; this is not a once-per-browser-session guarantee.
-If storage is blocked, a warning is displayed and an in-memory dismissal lasts
-for the current app lifecycle. No authentication material is stored there.
+and apply it before optional resources load. If the browser blocks persistence,
+a warning is displayed and an in-memory dismissal lasts for the current app
+lifecycle. No authentication material is stored in this cookie. Older tab-scoped
+v1 markers are no longer read; existing visitors make a one-time renewed choice.
 
 Fullscreen is never requested on load, on a stored preference, or after a user
 exits. Unsupported browsers (notably whole-page fullscreen on iPhone Safari)
@@ -128,28 +146,27 @@ show an explanation and allow normal browsing. Request/exit failures are
 reported rather than retried automatically. Browser exit events update the
 toggle, and leaving `/` exits only a fullscreen session owned by this feature,
 including a request that finishes after navigation. Existing viewport sizing
-and the embedded preview remain unchanged.
+is preserved; the embedded preview now loads only after the entry gate opens.
 
 ### Storage inventory and release prerequisites
 
 The dialog is a **preference-recording interface, not an implemented consent
-enforcement system**. Its visible copy states that it saves the choice only and
-does not enable/block cookies, analytics or the embedded website. It does not
+enforcement system**. Its concise optional-storage copy describes saving a choice
+for services when connected. It does not
 clear or reconfigure authentication/security storage. Generic optional-storage
 categories are future-facing; no analytics integration was identified in the
-inspected application source. Do not remove that disclosure until real
-integrations enforce both acceptance and rejection.
+inspected application source. Real integrations must enforce both acceptance
+and rejection before deployment as a cookie-consent system.
 
 Source/dependency inspection identified:
 
-| Storage | Owner / purpose | Boundary |
-| --- | --- | --- |
-| `csrf-token` cookie | Configured `@csrf-armor/nuxt` module; CSRF protection | Verify actual response attributes and lifecycle in deployment |
-| `nuxt-color-mode` localStorage | Nuxt color mode; selected display theme | An explicit preference, not an authentication token |
-| `tulasi:landing-welcome:v1` sessionStorage | This feature; tab-scoped welcome dismissal | Does not authorize future fullscreen requests |
-| `tulasi:optional-storage-choice:v1` sessionStorage | This feature; optional-storage preference for later integration | Records a choice only; no tracking enforcement |
-| Unknown gateway/SSO storage | Deployment access gateway, if configured | Not implemented or controlled by this repository |
-| Unknown embedded-site storage/tracking | The immediately loaded `https://tulasi.network` iframe | Cross-origin behavior is not governed by this dialog |
+| Storage                                            | Owner / purpose                                                 | Boundary                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `csrf-token` cookie                                | Configured `@csrf-armor/nuxt` module; CSRF protection           | Verify actual response attributes and lifecycle in deployment      |
+| `nuxt-color-mode` localStorage                     | Nuxt color mode; selected display theme                         | An explicit preference, not an authentication token                |
+| `tulasi-landing-preferences-v2` cookie             | This feature; privacy/display preference, 180-day expiry          | Records a choice only; no tracking enforcement or fullscreen authorization |
+| Unknown gateway/SSO storage                        | Deployment access gateway, if configured                        | Not implemented or controlled by this repository                   |
+| Unknown embedded-site storage/tracking             | The `https://tulasi.network` iframe, loaded after entry         | Acceptance/rejection is not enforced inside this cross-origin site |
 
 **Before production rollout**, inventory cookies, other browser storage and
 tracking requests in an authorized deployment: before login, during SSO, after
@@ -163,8 +180,9 @@ Necessary session, gateway/SSO and CSRF storage must remain independent of any
 future optional-cookie rejection. If optional tracking is identified, disclose
 its actual purpose and implement real acceptance/rejection and withdrawal
 before enabling it. In particular, an optional tracking iframe must not load
-before consent; a later rejection cannot undo requests already made. That
-preview-gating change requires an explicit decision and is not implemented here.
+before consent; a later rejection cannot undo requests already made. The entry
+gate delays the preview but still loads it after either choice; rejection-based
+tracking enforcement is not implemented here.
 Browser-level blocking of all cookies is different and can prevent
 cookie-authenticated sessions from working.
 

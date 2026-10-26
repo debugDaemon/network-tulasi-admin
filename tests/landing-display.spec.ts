@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@nuxt/test-utils/playwright";
 
+// The first request to a fresh Nuxt dev server includes Vite compilation.
+test.describe.configure({ timeout: 90000 });
+
 test.use({
     channel: "chromium",
     nuxt: { dev: true, serverStartTimeout: 120000, setupTimeout: 180000 }
@@ -72,6 +75,53 @@ test.beforeEach(async ({ page }) => {
     }));
 });
 
+test("server-rendered entry contains preferences, not landing content or preview requests", async ({ page, goto, browser }) => {
+    let previewRequests = 0;
+    page.on("request", (request) => {
+        if (request.url().startsWith("https://tulasi.network")) {
+            previewRequests++;
+        }
+    });
+    await goto("/", { waitUntil: "hydration" });
+    await expect(page.getByRole("dialog", { name: "Privacy & preferences" })).toBeVisible();
+    expect(previewRequests).toBe(0);
+    await expect(page.locator("header, main, footer, iframe")).toHaveCount(0);
+
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    try {
+        const serverPage = await context.newPage();
+        await serverPage.goto(page.url());
+        await expect(serverPage.getByRole("dialog", { name: "Privacy & preferences" })).toBeVisible();
+        await expect(serverPage.locator("header, main, footer, iframe")).toHaveCount(0);
+        await expect(serverPage.getByText("JavaScript is required to enter the portal.")).toBeVisible();
+    } finally {
+        await context.close();
+    }
+});
+
+test("landing and preview mount only after a delayed fullscreen request completes", async ({ page, goto }) => {
+    await mockFullscreen(page, "delayed");
+    let previewRequests = 0;
+    page.on("request", (request) => {
+        if (request.url().startsWith("https://tulasi.network")) {
+            previewRequests++;
+        }
+    });
+    await goto("/", { waitUntil: "hydration" });
+    await page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true })).toBeDisabled();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Close preferences" })).toBeDisabled();
+    await expect(page.locator("main, iframe")).toHaveCount(0);
+    expect(previewRequests).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event("test-resolve-fullscreen")));
+    await expect(page.getByRole("dialog")).not.toBeVisible();
+    await expect(page.locator("[data-home-hero]")).toBeVisible();
+    await expect(page.frameLocator("iframe").locator("body")).toHaveText("Preview");
+    expect(previewRequests).toBe(1);
+});
+
 test("welcome is accessible, prechecked and does not request fullscreen until Continue", async ({ page, goto, context }) => {
     await mockFullscreen(page);
     await goto("/", { waitUntil: "hydration" });
@@ -81,10 +131,9 @@ test("welcome is accessible, prechecked and does not request fullscreen until Co
     await expect(checkbox).toBeChecked();
     await expect(dialog.getByRole("button", { name: "Close preferences" })).toBeFocused();
     await expect(page.locator("html")).not.toHaveAttribute("data-fullscreen-requests");
-    await expect(dialog.getByText(/these controls save your preference only/)).toBeVisible();
+    await expect(dialog.getByText("Save your choice for analytics and personalization when connected.")).toBeVisible();
+    await expect(page.locator("main, header, footer, iframe")).toHaveCount(0);
 
-    await page.locator("main a").first().evaluate(element => element.focus());
-    await expect(dialog.getByRole("button", { name: "Close preferences" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(checkbox).toBeFocused();
     await page.keyboard.press("Tab");
@@ -98,6 +147,7 @@ test("welcome is accessible, prechecked and does not request fullscreen until Co
     await expect(page.locator("html")).toHaveAttribute("data-fullscreen-requests", "1");
     await expect(page.locator("html")).toHaveAttribute("data-fullscreen-activation", "true");
     await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
+    await expect(page.locator("[data-home-hero]")).toBeVisible();
     expect((await context.cookies()).some(cookie => cookie.name === "test-auth-session")).toBe(true);
     expect(await page.evaluate(() => sessionStorage.getItem("tulasi:landing-welcome:v1"))).toBe("dismissed");
     expect(await page.evaluate(() => sessionStorage.getItem("tulasi:optional-storage-choice:v1"))).toBe("accepted");
@@ -207,13 +257,25 @@ for (const action of ["Close preferences", "Escape"]) {
         }
         await expect(dialog).not.toBeVisible();
         await expect(page.locator("html")).not.toHaveAttribute("data-fullscreen-requests");
-        expect(await page.evaluate(() => sessionStorage.getItem("tulasi:optional-storage-choice:v1"))).toBeNull();
+        expect(await page.evaluate(() => sessionStorage.getItem("tulasi:optional-storage-choice:v1"))).toBe("rejected");
         await page.reload({ waitUntil: "networkidle" });
         await expect(page.getByRole("button", { name: "Enter fullscreen", exact: true })).toBeVisible();
         await expect(dialog).not.toBeVisible();
         await expect(page.locator("html")).not.toHaveAttribute("data-fullscreen-requests");
     });
 }
+
+test("closing reopened preferences replaces acceptance with rejection without changing fullscreen", async ({ page, goto }) => {
+    await mockFullscreen(page);
+    await goto("/", { waitUntil: "hydration" });
+    await page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Privacy preferences", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).not.toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("tulasi:optional-storage-choice:v1"))).toBe("rejected");
+    await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-fullscreen-requests", "1");
+});
 
 test("a fresh tab session shows the welcome again", async ({ page, goto }) => {
     await mockFullscreen(page);
@@ -271,7 +333,8 @@ for (const mode of ["supported", "delayed", "foreign"] as const) {
         await page.locator("header a[href='/']").click();
         await page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true }).click();
         if (mode === "delayed") {
-            await expect(page.getByRole("button", { name: "Enter fullscreen", exact: true })).toBeDisabled();
+            await expect(page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true })).toBeDisabled();
+            await expect(page.locator("main, iframe")).toHaveCount(0);
         } else {
             await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
         }
@@ -288,6 +351,10 @@ for (const mode of ["supported", "delayed", "foreign"] as const) {
             expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
         }
         await page.locator("header a[href='/']").click();
+        if (mode === "delayed") {
+            await expect(page.getByRole("dialog")).toBeVisible();
+            await page.getByRole("dialog").getByRole("button", { name: "Close preferences" }).click();
+        }
         await expect(page.getByRole("button", { name: mode === "foreign" ? "Exit fullscreen" : "Enter fullscreen", exact: true })).toBeVisible();
         await expect(page.getByRole("dialog")).not.toBeVisible();
     });
@@ -322,13 +389,23 @@ test("real browser fullscreen enters from Continue, retains the page and exits f
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     await goto("/", { waitUntil: "hydration" });
-    const iframe = await page.locator("iframe").elementHandle();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await page.evaluate(() => {
+        new MutationObserver(() => {
+            if (document.querySelector("[data-home-hero]")) {
+                document.documentElement.dataset.landingEnteredFullscreen = String(
+                    document.fullscreenElement === document.documentElement
+                );
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+    });
     await page.getByRole("dialog").getByRole("button", { name: "Accept & Continue", exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
     await expect(page.getByRole("dialog")).not.toBeVisible();
     await expect(page.locator("header")).toBeVisible();
     await expect(page.locator("footer")).toBeVisible();
-    expect(await iframe!.evaluate(element => element.isConnected)).toBe(true);
+    await expect(page.locator("iframe")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-landing-entered-fullscreen", "true");
     await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
     expect(errors).toEqual([]);

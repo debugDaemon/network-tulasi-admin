@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@nuxt/test-utils/playwright";
 
+// The first request to a fresh Nuxt dev server includes Vite compilation.
+test.describe.configure({ timeout: 90000 });
+
 test.use({
     channel: "chromium",
     nuxt: { dev: true, serverStartTimeout: 120000, setupTimeout: 180000 }

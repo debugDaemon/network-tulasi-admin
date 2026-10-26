@@ -20,6 +20,25 @@ const statusDotClass: Record<PreviewStatus, string> = {
     Down: "status-error",
     Init: "status-warning"
 };
+
+const previewViewport = ref<HTMLElement | null>(null);
+const previewScale = ref(1);
+let resizeObserver: ResizeObserver | undefined;
+
+onMounted(() => {
+    if (!previewViewport.value) {
+        return;
+    }
+    // Give the embedded site a desktop-sized viewport, then fit it into the preview.
+    resizeObserver = new ResizeObserver(([entry]) => {
+        if (entry) {
+            previewScale.value = Math.min(entry.contentRect.width / 1024, 1);
+        }
+    });
+    resizeObserver.observe(previewViewport.value);
+});
+
+onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
@@ -34,7 +53,9 @@ const statusDotClass: Record<PreviewStatus, string> = {
                 <span>Users: {{ props.users }}</span>
             </div>
             <!-- <USkeleton class="border border-gray-500 h-full w-full" /> -->
-            <iframe class="block w-full rounded-md" :src="props.src" title="Production Page" />
+            <div ref="previewViewport" data-preview-viewport :style="{ '--preview-scale': previewScale }">
+                <iframe class="block h-full w-full" :src="props.src" title="Production Page" />
+            </div>
         </div>
     </div>
 </template>
@@ -106,8 +127,10 @@ const statusDotClass: Record<PreviewStatus, string> = {
 }
 
 // Keep the embedded viewport itself at 16:9, independent of frame decoration.
-iframe {
+[data-preview-viewport] {
     aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 0.375rem;
 }
 
 // Keep all labels inside the taller top band, with the URL truly centered.
@@ -148,7 +171,7 @@ iframe {
 
     // Square the right corners where frame and iframe meet the screen edge.
     [data-preview-panel],
-    iframe {
+    [data-preview-viewport] {
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
     }
@@ -159,6 +182,16 @@ iframe {
     }
 }
 
+@media (max-width: 1023px) {
+    iframe {
+        width: 1024px;
+        max-width: none;
+        height: 576px;
+        transform: scale(var(--preview-scale));
+        transform-origin: top left;
+    }
+}
+
 @media (max-width: 1023px) and (max-height: 600px) {
     // Keep the toolbar readable when height constraints make the iframe narrow.
     [data-preview-panel] {
@@ -166,7 +199,7 @@ iframe {
     }
 
     // Center the height-limited 16:9 iframe beneath the full-width toolbar.
-    iframe {
+    [data-preview-viewport] {
         width: min(100%, calc((100cqh - 46px) * 16 / 9));
         margin-inline: auto;
     }
