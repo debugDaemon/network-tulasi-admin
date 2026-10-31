@@ -120,18 +120,6 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
             padding-block: 0.5rem;
         }
 
-        // Keep the title readable without consuming the available preview height.
-        :deep([data-slot="title"]) {
-            font-size: 1.25rem;
-            line-height: 1.2;
-        }
-
-        // Compact the description in short viewports.
-        :deep([data-slot="description"]) {
-            font-size: 0.75rem;
-            line-height: 1.25;
-        }
-
         // Bring the hero actions closer to the description.
         :deep([data-slot="footer"]) {
             margin-top: 0.5rem;
