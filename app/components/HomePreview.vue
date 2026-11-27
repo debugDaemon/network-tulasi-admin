@@ -47,10 +47,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
             <div data-preview-legend>
                 <span class="inline-flex items-center gap-2">
                     <span class="status status-md" :class="statusDotClass[props.status]" aria-hidden="true" />
-                    <span><span class="max-sm:sr-only">Status: </span>{{ props.status }}</span>
+                    <span class="font-semibold font-mono"><span class="max-sm:sr-only">STATUS: </span>{{ props.status }}</span>
                 </span>
-                <span data-preview-url>url: {{ props.url }}</span>
-                <span>Users: {{ props.users }}</span>
+                <span data-preview-url class="font-semibold font-mono">URL: {{ props.url }}</span>
+                <span class="font-semibold font-mono">USERS: {{ props.users }}</span>
             </div>
             <!-- <USkeleton class="border border-gray-500 h-full w-full" /> -->
             <div ref="previewViewport" data-preview-viewport :style="{ '--preview-scale': previewScale }">

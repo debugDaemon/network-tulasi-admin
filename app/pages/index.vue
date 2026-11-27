@@ -6,18 +6,20 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
 </script>
 
 <template>
-    <div v-if="landingEntered" class="h-full min-h-0 py-2">
+    <div v-if="landingEntered" data-home-shell class="h-full min-h-0 py-2">
+        <div aria-hidden="true" data-home-hero-gradient />
+
         <UPageHero
             as="section"
             data-home-hero
             orientation="horizontal"
-            class="h-full min-h-0 overflow-hidden"
+            class="relative z-1 h-full min-h-0 overflow-hidden"
             :ui="{
                 container: 'h-full min-h-0 max-w-none grid grid-rows-[auto_minmax(0,1fr)] gap-3 py-3 sm:gap-4 sm:py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-1 lg:gap-6 lg:py-6',
                 wrapper: 'min-w-0 text-center lg:text-left',
                 title: 'text-2xl sm:text-3xl lg:text-4xl',
-                description: 'mt-2 text-sm sm:text-base sm:leading-normal',
-                footer: 'mt-3',
+                description: 'mt-3 text-sm sm:mt-4 sm:text-base sm:leading-normal',
+                footer: 'mt-6 sm:mt-8',
                 links: 'justify-center gap-2 lg:justify-start',
             }"
             :links="[{
@@ -103,6 +105,42 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
 </template>
 
 <style scoped lang="scss">
+[data-home-shell] {
+    position: relative;
+    isolation: isolate;
+}
+
+[data-home-hero-gradient] {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: min(58vh, 30rem);
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(120% 82% at 50% 0%, rgb(14 165 233 / 30%) 0%, rgb(56 189 248 / 16%) 52%, transparent 100%),
+        linear-gradient(180deg, rgb(59 130 246 / 14%) 0%, transparent 70%);
+    --home-strip-color: var(--color-tulasi);
+
+    // Edge strip along the header seam: brightest at the center, fading out toward both sides.
+    &::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        top: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, var(--home-strip-color) 50%, transparent 100%);
+    }
+}
+
+.dark [data-home-hero-gradient] {
+    --home-strip-color: rgb(96 165 250);
+
+    background:
+        radial-gradient(120% 82% at 50% 0%, rgb(3 105 161 / 24%) 0%, rgb(14 116 144 / 14%) 52%, transparent 100%),
+        linear-gradient(180deg, rgb(37 99 235 / 10%) 0%, transparent 70%);
+}
+
 // Scope responsive hero adjustments to the home page.
 [data-home-hero] {
     @media (min-width: 1024px) {
@@ -120,17 +158,30 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
             padding-block: 0.5rem;
         }
 
-        // Bring the hero actions closer to the description.
-        :deep([data-slot="footer"]) {
+        // Tighten the text stack, keeping the description-to-actions gap at twice the title-to-description gap.
+        :deep([data-slot="description"]) {
             margin-top: 0.5rem;
+        }
+
+        :deep([data-slot="footer"]) {
+            margin-top: 1rem;
         }
     }
 
     @media (max-width: 1023px) {
         // Stack the iframe below the text and actions, including mobile landscape.
+        // The preview row only takes the panel's natural height, so leftover space centers the whole group
+        // instead of opening empty bands around the preview.
         :deep([data-slot="container"]) {
+            container-type: inline-size;
             grid-template-columns: minmax(0, 1fr);
-            grid-template-rows: auto minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, max-content);
+            align-content: center;
+        }
+
+        // Natural panel height at full width: 16:9 viewport plus the frame's 18px horizontal and 46px vertical chrome.
+        :deep([data-preview-stage]) {
+            contain-intrinsic-block-size: calc((100cqw - 18px) * 9 / 16 + 46px);
         }
 
         :deep([data-slot="wrapper"]) {
@@ -140,9 +191,16 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
         }
     }
 
-    @media (max-width: 639px) {
+    @media (max-width: 1023px) and (min-height: 721px) {
+        // Separate the actions from the preview by more than the description-to-actions gap.
         :deep([data-slot="container"]) {
-            padding-top: 2rem;
+            row-gap: 2.5rem;
+        }
+    }
+
+    @media (max-width: 639px) and (min-height: 721px) {
+        :deep([data-slot="container"]) {
+            row-gap: 2rem;
         }
     }
 }
