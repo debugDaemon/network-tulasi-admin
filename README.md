@@ -160,13 +160,13 @@ and rejection before deployment as a cookie-consent system.
 
 Source/dependency inspection identified:
 
-| Storage                                            | Owner / purpose                                                 | Boundary                                                           |
-| -------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `csrf-token` cookie                                | Configured `@csrf-armor/nuxt` module; CSRF protection           | Verify actual response attributes and lifecycle in deployment      |
-| `nuxt-color-mode` localStorage                     | Nuxt color mode; selected display theme                         | An explicit preference, not an authentication token                |
-| `tulasi-landing-preferences-v2` cookie             | This feature; privacy/display preference, 180-day expiry          | Records a choice only; no tracking enforcement or fullscreen authorization |
-| Unknown gateway/SSO storage                        | Deployment access gateway, if configured                        | Not implemented or controlled by this repository                   |
-| Unknown embedded-site storage/tracking             | The `https://tulasi.network` iframe, loaded after entry         | Acceptance/rejection is not enforced inside this cross-origin site |
+| Storage                                | Owner / purpose                                          | Boundary                                                                   |
+| -------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `csrf-token` cookie                    | Configured `@csrf-armor/nuxt` module; CSRF protection    | Verify actual response attributes and lifecycle in deployment              |
+| `nuxt-color-mode` localStorage         | Nuxt color mode; selected display theme                  | An explicit preference, not an authentication token                        |
+| `tulasi-landing-preferences-v2` cookie | This feature; privacy/display preference, 180-day expiry | Records a choice only; no tracking enforcement or fullscreen authorization |
+| Unknown gateway/SSO storage            | Deployment access gateway, if configured                 | Not implemented or controlled by this repository                           |
+| Unknown embedded-site storage/tracking | The `https://tulasi.network` iframe, loaded after entry  | Acceptance/rejection is not enforced inside this cross-origin site         |
 
 **Before production rollout**, inventory cookies, other browser storage and
 tracking requests in an authorized deployment: before login, during SSO, after
