@@ -6,6 +6,15 @@
         light;
 }
 
+/* Brand tokens: the bright Tulasi blue (hero strip), a deeper shade of the iframe map's blue
+   (hue 219°, light-theme wordmark), and the wordmark face.
+   Nuxt UI's bundled @nuxt/fonts detects "Abril Fatface" here and self-hosts it from Google Fonts. */
+@theme {
+    --color-tulasi: rgb(37 99 235);
+    --color-tulasi-deep: rgb(7 22 48);
+    --font-wordmark: "Abril Fatface", serif;
+}
+
 /* Page surfaces follow the active daisyUI theme */
 /* points Nuxt UI's --ui-bg*, --ui-text and --ui-border* tokens at daisyUI's base colours. This is why the page background is the real black theme. */
 :root {

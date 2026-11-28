@@ -33,7 +33,7 @@ export default defineNuxtConfig({
     // },
 
     routeRules: {
-        "/": { prerender: true }
+        "/": { prerender: false }
     },
 
     compatibilityDate: "2026-06-30",
