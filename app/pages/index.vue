@@ -17,8 +17,8 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
             :ui="{
                 container: 'h-full min-h-0 max-w-none grid grid-rows-[auto_minmax(0,1fr)] gap-3 py-3 sm:gap-4 sm:py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-1 lg:gap-6 lg:py-6',
                 wrapper: 'min-w-0 text-center lg:text-left',
-                title: 'text-2xl sm:text-3xl lg:text-4xl',
-                description: 'mt-3 text-sm sm:mt-4 sm:text-base sm:leading-normal',
+                title: 'text-[1.75rem]/9 sm:text-3xl lg:text-4xl',
+                description: 'mt-3 text-base sm:mt-4 sm:text-base sm:leading-normal',
                 footer: 'mt-6 sm:mt-8',
                 links: 'justify-center gap-2 lg:justify-start',
             }"
@@ -108,6 +108,10 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
 [data-home-shell] {
     position: relative;
     isolation: isolate;
+
+    @media (min-width: 480px) and (max-width: 1023px) {
+        height: auto;
+    }
 }
 
 [data-home-hero-gradient] {
@@ -201,6 +205,49 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
     @media (max-width: 639px) and (min-height: 721px) {
         :deep([data-slot="container"]) {
             row-gap: 2rem;
+        }
+    }
+
+    @media (min-width: 480px) and (max-width: 1023px) {
+        height: auto;
+        overflow: visible;
+
+        :deep([data-slot="container"]) {
+            height: auto;
+            grid-template-rows: auto auto;
+            align-content: start;
+            gap: 1.5rem;
+            padding-block: 1.5rem;
+        }
+
+        :deep([data-slot="wrapper"]) {
+            max-width: 36rem;
+        }
+
+        :deep([data-slot="title"]) {
+            font-size: 1.5rem;
+            line-height: 2rem;
+        }
+
+        :deep([data-slot="description"]) {
+            margin-top: 0.75rem;
+            font-size: 0.875rem;
+            line-height: 1.375rem;
+        }
+
+        :deep([data-slot="footer"]) {
+            margin-top: 1.25rem;
+        }
+
+        :deep([data-slot="links"] > a) {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+
+        :deep([data-slot="leadingIcon"]),
+        :deep([data-slot="trailingIcon"]) {
+            width: 1.25rem;
+            height: 1.25rem;
         }
     }
 }

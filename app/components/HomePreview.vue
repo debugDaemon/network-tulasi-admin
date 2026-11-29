@@ -192,7 +192,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
     }
 }
 
-@media (max-width: 1023px) and (max-height: 600px) {
+@media (max-width: 479px) and (max-height: 600px) {
     // Keep the toolbar readable when height constraints make the iframe narrow.
     [data-preview-panel] {
         width: 100cqw;
@@ -202,6 +202,18 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
     [data-preview-viewport] {
         width: min(100%, calc((100cqh - 46px) * 16 / 9));
         margin-inline: auto;
+    }
+}
+
+@media (min-width: 480px) and (max-width: 1023px) {
+    // Let width determine the preview's height instead of squeezing it into the remaining viewport.
+    [data-preview-stage] {
+        container-type: normal;
+        height: auto;
+    }
+
+    [data-preview-panel] {
+        width: 100%;
     }
 }
 </style>

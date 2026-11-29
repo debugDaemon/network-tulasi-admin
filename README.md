@@ -59,15 +59,51 @@ pnpm preview
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
 
+## Commit and push checks
+
+Use Node 24 and the pnpm version declared in `package.json`, matching GitHub CI.
+`pnpm install` installs the Husky hooks through the `prepare` script. If hooks
+are missing in an existing checkout, run `pnpm run prepare` to reinstall them.
+
+- **Before a commit:** lint-staged auto-fixes staged files supported by ESLint,
+  including Markdown, JSON and YAML, then the full repository is linted and
+  type-checked. A failed check aborts the commit.
+- **Before a push:** commit or stash all changes (including untracked files).
+  The hook verifies that outgoing commits match the checked-out commit, then
+  repeats the full lint and typecheck without auto-fixing. A dirty checkout or a
+  failed check aborts the push. Push other branches from their own checkout so
+  their code, rather than the current branch's files, is checked.
+
+Both hooks run in `CI=true` mode to avoid editor-specific lint behavior and use
+the same `check` script as GitHub:
+
+```bash
+CI=true pnpm run check
+```
+
+This runs Oxlint, repository-wide ESLint (including documentation/configuration),
+and Nuxt's TypeScript check. Browser tests are separate. GitHub CI remains the
+final check in a clean environment; local hooks cannot prevent failures caused
+by runner/dependency issues or deliberate hook bypasses.
+
 ## Home page layout
 
 The home page opts into a viewport-height layout through `fitViewport` page
-metadata. Its header and footer remain visible while the hero fills the remaining
-height. CSS dynamic viewport units handle window and fullscreen resizing without
-reloading the page. Other routes retain normal document scrolling.
+metadata. Below 480px and at desktop widths (1024px+), its header and footer remain
+visible while the hero fills the remaining height. CSS dynamic viewport units
+handle window and fullscreen resizing without reloading the page. Other routes
+retain normal document scrolling.
 Below the desktop breakpoint (1024px), the hero stacks its iframe beneath the
-centered text and actions, including in mobile landscape. The preferences dialog
-uses a narrower card with compact spacing below this breakpoint.
+centered text and actions, including in mobile landscape. The header's hamburger
+menu lists the same navigation links as the desktop header, and the footer keeps
+the copyright and GitHub link on one compact row. Below 480px the hero title is
+28px and its description 16px. The preferences dialog uses a narrower card with
+compact spacing below the desktop breakpoint.
+At intermediate widths (480–1023px, including phone landscape), the page scrolls
+when needed instead of constraining the hero to the viewport height. The hero
+uses a 24px heading, 14px description and button text, and a 24px gap before the
+preview. The 16:9 iframe fills the available width inside the page gutters, with
+an even 8px frame padding and 1px border rather than wide empty side bands.
 On desktop the hero uses approximately 40/60 text/preview columns, with the text
 aligned to the header container and the preview flush to the right viewport edge.
 The preview lives in `app/components/HomePreview.vue`, which also exports the
@@ -88,7 +124,7 @@ preview rather than an enlarged mobile page. A ResizeObserver updates only the
 scale when the frame resizes; desktop rendering remains unchanged.
 
 The embedded website remains an interactive iframe; its internal scrolling is
-independent of the non-scrolling outer page. Feature and CTA sections remain
+independent of the outer page's scrolling. Feature and CTA sections remain
 commented out. Component styles use scoped SCSS, compiled with the Sass
 development dependency; the shared Tailwind/daisyUI stylesheet remains global.
 
