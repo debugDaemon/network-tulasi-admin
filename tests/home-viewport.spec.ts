@@ -10,8 +10,9 @@ test.use({
     nuxt: { dev: true, serverStartTimeout: 120000, setupTimeout: 180000 }
 });
 
-async function expectViewportFit(page: Page) {
+async function expectHomeLayout(page: Page) {
     const viewport = page.viewportSize()!;
+    const intermediate = viewport.width >= 480 && viewport.width < 1024;
     const shell = page.locator("[data-fit-viewport=true]");
     const hero = page.locator("[data-home-hero]");
 
@@ -21,10 +22,20 @@ async function expectViewportFit(page: Page) {
     await expect(page.getByRole("link", { name: "Login", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Authenticate", exact: true })).toBeVisible();
 
-    await expect.poll(() => page.evaluate(() => ({
-        width: document.documentElement.scrollWidth,
-        height: document.documentElement.scrollHeight
-    }))).toEqual({ width: viewport.width, height: viewport.height });
+    await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )).toBe(0);
+    if (intermediate) {
+        await expect(shell).toHaveCSS("overflow", "visible");
+        await expect(page.locator("main")).toHaveCSS("overflow", "visible");
+        await expect.poll(async () => {
+            const iframe = await page.getByTitle("Production Page").boundingBox();
+            const panel = await page.locator("[data-preview-panel]").boundingBox();
+            return Math.abs(panel!.width - iframe!.width - 18);
+        }).toBeLessThanOrEqual(1);
+    } else {
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(viewport.height);
+    }
 
     await expect.poll(async () => {
         const iframe = await page.getByTitle("Production Page").boundingBox();
@@ -54,9 +65,9 @@ async function expectViewportFit(page: Page) {
     await expect(legend.locator(".status.status-success")).toBeVisible();
     expect(await page.locator("[data-preview-panel]").evaluate(element => getComputedStyle(element).backgroundImage))
         .toMatch(/rgba\((74, 222, 128|22, 163, 74), 0\.3/);
-    await expect(legend.getByText("Status: Live", { exact: true })).toBeVisible();
-    await expect(legend.getByText("Users: 10", { exact: true })).toBeVisible();
-    await expect(legend.getByText("url: tulasi.network", { exact: true })).toBeVisible();
+    await expect(legend.getByText("STATUS: Live", { exact: true })).toBeVisible();
+    await expect(legend.getByText("USERS: 10", { exact: true })).toBeVisible();
+    await expect(legend.getByText("URL: tulasi.network", { exact: true })).toBeVisible();
     const labels = await legend.locator(":scope > span").all();
     const leftLabel = await labels[0]!.boundingBox();
     const urlLabel = await labels[1]!.boundingBox();
@@ -75,6 +86,29 @@ async function expectViewportFit(page: Page) {
     expect(preview!.x).toBeGreaterThan(panel!.x);
     expect(preview!.y).toBeGreaterThan(panel!.y);
     expect(preview!.y + preview!.height).toBeLessThan(panel!.y + panel!.height);
+
+    if (intermediate) {
+        await expect(hero.locator("h1")).toHaveCSS("font-size", "24px");
+        await expect(hero.locator("[data-slot=description]")).toHaveCSS("font-size", "14px");
+        for (const name of ["Login", "Authenticate"]) {
+            const link = page.getByRole("link", { name, exact: true });
+            await expect(link).toHaveCSS("font-size", "14px");
+            await expect(link).toHaveCSS("height", "36px");
+        }
+        const gutter = viewport.width < 640 ? 16 : 24;
+        const contentWidth = await page.evaluate(() => document.documentElement.clientWidth);
+        expect(Math.abs(panel!.x - gutter)).toBeLessThanOrEqual(1);
+        expect(Math.abs(panel!.width - contentWidth + 2 * gutter)).toBeLessThanOrEqual(1);
+        expect(Math.abs(preview!.x - panel!.x - 9)).toBeLessThanOrEqual(1);
+        expect(Math.abs(panel!.x + panel!.width - preview!.x - preview!.width - 9)).toBeLessThanOrEqual(1);
+        expect(Math.abs(panel!.y - content!.y - content!.height - 24)).toBeLessThanOrEqual(1);
+    } else if (viewport.width < 480) {
+        await expect(hero.locator("h1")).toHaveCSS("font-size", "28px");
+        await expect(hero.locator("[data-slot=description]")).toHaveCSS("font-size", "16px");
+    } else {
+        await expect(hero.locator("h1")).toHaveCSS("font-size", "36px");
+        await expect(hero.locator("[data-slot=description]")).toHaveCSS("font-size", "16px");
+    }
 
     if (viewport.width < 1024) {
         expect(preview!.x + preview!.width).toBeLessThan(panel!.x + panel!.width);
@@ -98,10 +132,20 @@ async function expectViewportFit(page: Page) {
     }
 
     expect(header!.y).toBe(0);
-    expect(Math.abs(footer!.y + footer!.height - viewport.height)).toBeLessThanOrEqual(1);
+    const documentHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(Math.abs(footer!.y + footer!.height - documentHeight)).toBeLessThanOrEqual(1);
+    expect(footer!.height).toBeLessThanOrEqual(64);
+    const copyright = await page.locator("footer p").boundingBox();
+    const footerLink = await page.locator("footer").getByRole("link", { name: "GitHub" }).boundingBox();
+    expect(copyright!.x + copyright!.width).toBeLessThan(footerLink!.x);
+    expect(Math.abs(copyright!.y + copyright!.height / 2 - footerLink!.y - footerLink!.height / 2)).toBeLessThanOrEqual(1);
     expect(main!.y).toBeGreaterThanOrEqual(header!.height);
     expect(main!.y + main!.height).toBeLessThanOrEqual(footer!.y);
-    expect(Math.abs(heroBox!.height + 16 - main!.height)).toBeLessThanOrEqual(1);
+    if (intermediate) {
+        expect(heroBox!.height + 16).toBeLessThanOrEqual(main!.height + 1);
+    } else {
+        expect(Math.abs(heroBox!.height + 16 - main!.height)).toBeLessThanOrEqual(1);
+    }
     expect(preview!.width).toBeGreaterThan(0);
     expect(preview!.height).toBeGreaterThan(0);
     expect(preview!.y).toBeGreaterThanOrEqual(main!.y);
@@ -115,18 +159,41 @@ async function expectViewportFit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-        sessionStorage.setItem("tulasi:landing-welcome:v1", "dismissed");
-    });
     await page.route("https://tulasi.network/**", route => route.fulfill({
         contentType: "text/html",
         body: "<!doctype html><title>Preview fixture</title><p>Preview</p>"
     }));
 });
 
-test("home fills the viewport through desktop, fullscreen-like and small-screen resizes", async ({ page, goto }) => {
+// Escape dismisses the preferences dialog without requesting fullscreen.
+async function enterLanding(page: Page) {
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+test("the mobile menu lists the desktop navigation links", async ({ page, goto }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await goto("/about", { waitUntil: "hydration" });
+    const desktopLinks = page.locator("header nav a");
+    await expect(desktopLinks).toHaveText(["News", "Media", "Network"]);
+    const hrefs = await desktopLinks.evaluateAll(links => links.map(link => link.getAttribute("href")));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator("header nav")).toBeHidden();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const menuLinks = page.getByRole("dialog").locator("nav a");
+    await expect(menuLinks).toHaveText(["News", "Media", "Network"]);
+    for (const [index, href] of hrefs.entries()) {
+        await expect(menuLinks.nth(index)).toBeVisible();
+        await expect(menuLinks.nth(index)).toHaveAttribute("href", href!);
+    }
+});
+
+test("home adapts between fitted phone and desktop layouts and scrolling intermediate widths", async ({ page, goto }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await goto("/", { waitUntil: "hydration" });
+    await enterLanding(page);
     await expect(page.frameLocator("iframe").locator("body")).toHaveText("Preview");
     const originalIframe = await page.locator("iframe").elementHandle();
     let previewRequests = 0;
@@ -142,24 +209,42 @@ test("home fills the viewport through desktop, fullscreen-like and small-screen 
         { width: 2560, height: 1080 },
         { width: 390, height: 844 },
         { width: 375, height: 667 },
+        { width: 479, height: 800 },
+        { width: 480, height: 700 },
+        { width: 542, height: 563 },
+        { width: 639, height: 700 },
+        { width: 640, height: 700 },
+        { width: 768, height: 1024 },
         { width: 844, height: 390 },
+        { width: 1023, height: 768 },
+        { width: 1024, height: 768 },
         { width: 1280, height: 480 },
         { width: 1440, height: 900 }
     ]) {
         await page.setViewportSize(viewport);
-        await expectViewportFit(page);
+        await expectHomeLayout(page);
+        if (viewport.width === 542 || viewport.width === 844) {
+            expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(viewport.height);
+            await page.locator("footer").scrollIntoViewIfNeeded();
+            await expect(page.locator("footer")).toBeInViewport();
+            expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+        }
         expect(await originalIframe!.evaluate(element => element.isConnected)).toBe(true);
     }
     expect(previewRequests).toBe(0);
 });
 
 test("viewport constraints do not leak to other routes after client navigation", async ({ page, goto }) => {
+    await page.setViewportSize({ width: 768, height: 600 });
     await goto("/about", { waitUntil: "hydration" });
     await expect(page.locator("[data-fit-viewport=true]")).toHaveCount(0);
 
     await page.locator("header a[href='/']").click();
     await expect(page).toHaveURL(/\/$/);
-    await expectViewportFit(page);
+    await enterLanding(page);
+    await expectHomeLayout(page);
 
     await page.goBack();
     await expect(page.getByRole("heading", { name: "About Page" })).toBeVisible();

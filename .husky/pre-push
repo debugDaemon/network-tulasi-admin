@@ -1,0 +1,19 @@
+status=$(git status --porcelain)
+if [ -n "$status" ]; then
+    echo "Push blocked: commit or stash all changes, including untracked files, before pushing." >&2
+    exit 1
+fi
+
+head=$(git rev-parse HEAD)
+while read -r local_ref local_oid remote_ref remote_oid; do
+    case "$local_oid" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+    if [ "$(git rev-parse "$local_oid^{commit}")" != "$head" ]; then
+        echo "Push blocked: $local_ref is not the checked-out commit. Check out that branch before pushing so its code can be verified." >&2
+        exit 1
+    fi
+done
+
+CI=true pnpm run check

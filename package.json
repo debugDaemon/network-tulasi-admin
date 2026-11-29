@@ -12,6 +12,7 @@
         "lint:eslint": "eslint .",
         "lint:fast": "oxlint",
         "typecheck": "nuxt typecheck",
+        "check": "pnpm run lint && pnpm run typecheck",
         "test": "vitest",
         "test:watch": "vitest --watch",
         "test:unit": "vitest --project unit",
@@ -60,8 +61,8 @@
     },
 
     "lint-staged": {
-        "*.{js,ts,vue}": [
-            "eslint --fix"
+        "*": [
+            "eslint --fix --no-warn-ignored"
         ]
     }
 }

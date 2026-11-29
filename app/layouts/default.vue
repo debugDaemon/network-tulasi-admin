@@ -65,25 +65,23 @@ const isLanding = computed(() => route.path === "/");
         flex-shrink: 0;
     }
 
+    @media (min-width: 480px) and (max-width: 1023px) {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
+
+        > :deep(main) {
+            flex: 1 0 auto;
+            overflow: visible;
+        }
+    }
+
     @media (max-height: 720px) {
-        // Arrange footer content in a compact row in short windows.
+        // Tighten the footer row in short windows.
         > :deep(footer [data-slot="container"]) {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
             gap: 0.5rem;
             padding-block: 0.5rem;
-        }
-
-        // Remove stacked-footer spacing from the compact row.
-        > :deep(footer [data-slot="left"]),
-        > :deep(footer [data-slot="center"]) {
-            margin-top: 0;
-        }
-
-        // Keep the copyright before the footer's right-hand actions.
-        > :deep(footer [data-slot="left"]) {
-            order: -1;
         }
     }
 }
