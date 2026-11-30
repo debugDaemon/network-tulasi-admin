@@ -13,6 +13,7 @@ export default withNuxt(
             vue: true,
             typescript: true,
             formatters: true,
+            ignores: ["lib/db/migrations/**", "**/migrations/*"],
             stylistic: {
                 indent: 4,
                 semi: true,

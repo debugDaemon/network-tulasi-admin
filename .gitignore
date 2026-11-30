@@ -27,6 +27,8 @@ logs
 playwright-report/
 test-results/
 
+# Database
+local.db*
 
 # AI Agent local caches and tool directories
 .bob/
