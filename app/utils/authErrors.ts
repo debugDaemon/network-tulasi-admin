@@ -1,11 +1,16 @@
+// User-facing messages for GitHub sign-in problems, used by pages/error.vue and the toasts in stores/auth.ts.
+// Functions in utils/ are auto-imported by Nuxt.
+
 export type AuthErrorMessage = {
     title: string;
     description: string;
+    // Colour of the alert or toast: "warning" for milder problems the user can usually fix, "error" otherwise
     tone: "error" | "warning";
     // Iconify name from the locally installed collections (lucide), rendered by Nuxt Icon.
     icon: string;
 };
 
+// Messages shared by several error codes in the table below
 const sessionExpired: AuthErrorMessage = {
     title: "Sign-in session expired",
     description: "Your sign-in could not be verified. This usually happens when it was started in another tab or browser, or took too long. Please try again.",
@@ -41,6 +46,7 @@ const githubDown: AuthErrorMessage = {
     icon: "i-lucide-cloud-off"
 };
 
+// Shown for any code not listed in the table
 export const fallbackAuthError: AuthErrorMessage = {
     title: "Sign-in failed",
     description: "Something went wrong on our side. Please try again.",
@@ -105,15 +111,19 @@ export function describeRequestError(failure?: { status?: number; message?: stri
     const title = "GitHub sign-in failed";
     const status = failure?.status;
 
+    // 403: blocked by the CSRF check (usually a stale page) or by the server
     if (status === 403) {
         return { title, description: "Your security token expired or the request was blocked. Refresh the page and try again.", tone: "error", icon: "i-lucide-shield-alert" };
     }
+    // 429: rate limited
     if (status === 429) {
         return { title, description: "Too many sign-in attempts. Wait a minute and try again.", tone: "warning", icon: "i-lucide-timer" };
     }
+    // 5xx: server error
     if (status && status >= 500) {
         return { title, description: "Our server hit a problem. Please try again in a moment.", tone: "error", icon: "i-lucide-server-crash" };
     }
+    // No status and no message: the request never got a response (offline or network failure)
     if (status === undefined && !failure?.message) {
         const offline = typeof navigator !== "undefined" && navigator.onLine === false;
         return offline
@@ -121,5 +131,6 @@ export function describeRequestError(failure?: { status?: number; message?: stri
             : { title, description: "We could not reach the server. Check your connection and try again.", tone: "error", icon: "i-lucide-cloud-off" };
     }
 
+    // Anything else: show the server's message if it sent one
     return { title, description: failure?.message || "Please try again.", tone: "error", icon: "i-lucide-circle-alert" };
 }

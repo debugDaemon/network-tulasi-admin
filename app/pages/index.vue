@@ -1,15 +1,24 @@
 <script setup lang="ts">
+// Landing page ("/"): a hero with the title, sign-in buttons and a live preview of the public site.
+
+// Tells layouts/default.vue to fit this page into exactly one screen height.
 definePageMeta({
     fitViewport: true
 });
+// Shared with LandingDisplayControls.vue: becomes true once the visitor answers the privacy dialog.
+// Until then nothing is rendered, so the preview iframe does not load the live site.
 const landingEntered = useState("landing-welcome-dismissed", () => false);
 const authStore = useAuthStore();
 </script>
 
 <template>
     <div v-if="landingEntered" data-home-shell class="h-full min-h-0 py-2">
+        <!-- Decorative blue glow behind the top of the hero; hidden from screen readers -->
         <div aria-hidden="true" data-home-hero-gradient />
 
+        <!-- Text and buttons on one side, preview on the other. `ui` sets the grid: stacked rows on small screens,
+             two columns (text 2/5, preview 3/5) from the `lg` breakpoint.
+             Buttons: "Login" still points at the Nuxt UI docs (placeholder); "Authenticate" starts GitHub sign-in. -->
         <UPageHero
             as="section"
             data-home-hero
@@ -47,9 +56,11 @@ const authStore = useAuthStore();
                 <p>A production-ready starter template powered by Nuxt UI. Build beautiful, accessible, and performant applications in minutes, not hours.</p>
             </template>
 
+            <!-- Status and user count are hard-coded for now -->
             <HomePreview status="Live" :users="10" />
         </UPageHero>
 
+        <!-- Unused sections from the starter template, kept for reference -->
         <!-- <UPageSection
             id="features"
             title="Everything you need to build modern Nuxt apps"
@@ -106,6 +117,7 @@ const authStore = useAuthStore();
 </template>
 
 <style scoped lang="scss">
+// `isolation: isolate` keeps the gradient's z-index contained inside this page.
 [data-home-shell] {
     position: relative;
     isolation: isolate;
@@ -115,6 +127,7 @@ const authStore = useAuthStore();
     }
 }
 
+// Soft blue glow at the top of the page, under the hero content (z-index 0 vs the hero's z-1).
 [data-home-hero-gradient] {
     position: absolute;
     inset-inline: 0;
@@ -138,6 +151,7 @@ const authStore = useAuthStore();
     }
 }
 
+// Dimmer glow and a lighter strip in dark mode
 .dark [data-home-hero-gradient] {
     --home-strip-color: rgb(96 165 250);
 
@@ -209,6 +223,7 @@ const authStore = useAuthStore();
         }
     }
 
+    // Tablets and landscape phones: let the hero grow and scroll, with smaller text and spacing.
     @media (min-width: 480px) and (max-width: 1023px) {
         height: auto;
         overflow: visible;

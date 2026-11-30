@@ -1,12 +1,18 @@
 <script lang="ts">
+// The states the preview's status bar can show
 export type PreviewStatus = "Live" | "Down" | "Init";
 </script>
 
 <script setup lang="ts">
+// A framed, scaled-down live preview of the public site (an iframe) with a status bar above it.
 const props = withDefaults(defineProps<{
+    // Site status shown in the bar; also decides the frame's tint colour
     status?: PreviewStatus;
+    // Number of users shown in the bar
     users?: number;
+    // Page loaded inside the iframe
     src?: string;
+    // Address text shown in the bar (display only)
     url?: string;
 }>(), {
     status: "Live",
@@ -15,21 +21,25 @@ const props = withDefaults(defineProps<{
     url: "tulasi.network"
 });
 
+// daisyUI `status` dot colour for each state; "Live" also pulses.
 const statusDotClass: Record<PreviewStatus, string> = {
     Live: "status-success animate-pulse",
     Down: "status-error",
     Init: "status-warning"
 };
 
+// Below 1024px wide, the iframe is drawn at a fixed 1024x576 and shrunk with a CSS transform (see the styles below),
+// so the embedded site shows its desktop layout instead of its mobile one. `previewScale` is that shrink factor.
 const previewViewport = ref<HTMLElement | null>(null);
 const previewScale = ref(1);
 let resizeObserver: ResizeObserver | undefined;
 
+// Runs only in the browser (ResizeObserver does not exist during server rendering).
 onMounted(() => {
     if (!previewViewport.value) {
         return;
     }
-    // Give the embedded site a desktop-sized viewport, then fit it into the preview.
+    // Recalculate the scale whenever the preview box changes size; never enlarge past 100%.
     resizeObserver = new ResizeObserver(([entry]) => {
         if (entry) {
             previewScale.value = Math.min(entry.contentRect.width / 1024, 1);
@@ -38,10 +48,13 @@ onMounted(() => {
     resizeObserver.observe(previewViewport.value);
 });
 
+// Stop watching when the component is removed, to avoid leaking the observer.
 onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
+    <!-- stage: the space the preview may use; panel: the tinted glass frame; legend: the status bar;
+         viewport: the 16:9 box holding the iframe. The data-* attributes are the hooks for the styles below. -->
     <div data-preview-stage>
         <div data-preview-panel :data-status="props.status">
             <div data-preview-legend>
@@ -74,6 +87,8 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 }
 
 // Fit the preview and toolbar inside a translucent, cloudy glass frame tinted by status.
+// Width = the largest 16:9 frame that fits both the stage's width (100cqw) and height (100cqh).
+// 46px and 18px are the frame's own vertical and horizontal extras: padding, borders and the status bar.
 [data-preview-panel] {
     flex: none;
     width: min(100cqw, calc((100cqh - 46px) * 16 / 9 + 18px));
@@ -183,6 +198,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 }
 
 @media (max-width: 1023px) {
+    // Render the site at a desktop size, then shrink it to fit (scale is computed in the script above).
     iframe {
         width: 1024px;
         max-width: none;

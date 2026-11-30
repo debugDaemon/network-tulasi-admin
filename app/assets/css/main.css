@@ -1,3 +1,5 @@
+/* Load Tailwind, then Nuxt UI's styles, then daisyUI. "black" is the default (dark) theme and "light" is
+   the light theme; plugins/daisy-theme.ts switches between them when the colour mode changes. */
 @import "tailwindcss";
 @import "@nuxt/ui";
 @plugin "daisyui" {
@@ -15,8 +17,8 @@
     --font-wordmark: "Abril Fatface", serif;
 }
 
-/* Page surfaces follow the active daisyUI theme */
-/* points Nuxt UI's --ui-bg*, --ui-text and --ui-border* tokens at daisyUI's base colours. This is why the page background is the real black theme. */
+/* Page surfaces follow the active daisyUI theme: Nuxt UI's background, text and border tokens are pointed at
+   daisyUI's base colours. This is why the page background is the real "black" theme in dark mode. */
 :root {
     --ui-bg: var(--color-base-100);
     --ui-bg-muted: var(--color-base-200);
@@ -27,8 +29,11 @@
     --ui-border-muted: var(--color-base-300);
 }
 
-/* Both libraries define --color-primary etc. */
-/* saves daisyUI's colours under other names. #nuxt-ui-scope overrides --color-primary and the rest, so daisy() needs these copies to restore daisyUI's values. */
+/* Nuxt UI and daisyUI both use variables named --color-primary, --color-error and so on. The next three blocks
+   let them share a page:
+   1. html: copy daisyUI's colours into --daisy-* variables before anything overrides them.
+   2. #nuxt-ui-scope: point --color-* at Nuxt UI's colours for the whole app.
+   3. daisy utility: switch --color-* back to daisyUI's colours on elements styled with daisy(). */
 html {
     --daisy-primary: var(--color-primary);
     --daisy-secondary: var(--color-secondary);
@@ -38,7 +43,7 @@ html {
     --daisy-error: var(--color-error);
 }
 
-/* gives Nuxt UI components their own primary, secondary and so on, so the amber badge and the "Get started" button stay stock. */
+/* Gives Nuxt UI components their own primary, secondary and so on (set in app.config.ts), so they keep Nuxt UI's look. */
 #nuxt-ui-scope {
     --color-primary: var(--ui-primary);
     --color-secondary: var(--ui-secondary);
@@ -48,7 +53,7 @@ html {
     --color-error: var(--ui-error);
 }
 
-/* restores the saved daisyUI colours on any element that daisy() styles. */
+/* Restores the saved daisyUI colours on any element with the `daisy` class (added by the daisy() helper, or written by hand). */
 @utility daisy {
     --color-primary: var(--daisy-primary);
     --color-secondary: var(--daisy-secondary);

@@ -4,10 +4,12 @@ import { user } from "./auth-schema";
 import { location } from "./location";
 import { auditTimestamps, timestamp } from "./timestamps";
 
+// A log entry recorded at a location by a user, covering the period `startedAt` to `endedAt`.
 export const locationLog = snakeCase.table("location_log", {
     id: int().primaryKey({ autoIncrement: true }),
     name: text().notNull().unique(),
     description: text().notNull(),
+    // Coordinates in decimal degrees where the log was recorded
     lat: real().notNull(),
     lng: real().notNull(),
     startedAt: timestamp().notNull(),

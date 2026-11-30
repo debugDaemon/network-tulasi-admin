@@ -45,12 +45,12 @@ set it themselves.
 
 ## Authentication (GitHub)
 
-The landing page's **Authenticate** button signs in with GitHub through
-[Better Auth](https://www.better-auth.com). The Pinia store in `app/stores/auth.ts`
-(`useAuthStore`) owns the client, a `loading` state and a `login()` action, so any
-number of call-to-action buttons can bind `authStore.loading` and call
-`authStore.login`. The Better Auth handler is mounted at
-`server/api/auth/[...all].ts`.
+The landing page's **Authenticate** button and the navbar's **Login** button sign in
+with GitHub through [Better Auth](https://www.better-auth.com). The Pinia store in
+`app/stores/auth.ts` (`useAuthStore`) owns the client, a `loading` state, a
+`login()` action and the signed-in `user`, so any number of call-to-action buttons
+can bind `authStore.loading` and call `authStore.login`. The Better Auth handler is
+mounted at `server/api/auth/[...all].ts`.
 
 - Set `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET` and
   `BETTER_AUTH_URL` in `.env`.
@@ -72,6 +72,17 @@ number of call-to-action buttons can bind `authStore.loading` and call
   retry button. `app/utils/authErrors.ts` maps each code to its message; unknown
   codes get a generic message and `error_description` is never rendered. Both
   `errorCallbackURL` and `onAPIError.errorURL` in `lib/auth.ts` point at `/error`.
+- Status: when logged in, the navbar shows the GitHub profile picture and display
+  name (avatar only below the `sm` breakpoint); when logged out it shows **Login**.
+  `app/plugins/auth-session.ts` resolves the session once during SSR through
+  `authStore.fetchSession()` (`GET /api/auth/get-session` with the request's
+  cookie and the visitor's IP as `x-forwarded-for`, so Better Auth's per-IP rate
+  limit does not lump every SSR lookup into one bucket), so the first paint is
+  already correct and the client hydrates `user`
+  from the payload. Refreshed `better-auth.*` cookies from that call are forwarded
+  to the browser so the session keeps sliding; any failure counts as logged out.
+- `tests/auth-status.spec.ts` seeds a user and session into the database from
+  `.env` (deleted after each test), so `pnpm dev:db` must be running.
 
 ## Development Server
 

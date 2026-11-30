@@ -3,6 +3,12 @@ minimumReleaseAgeExclude:
     -   "@nuxt/test-utils@4.3.4"
 
 trustPolicy: no-downgrade
+
+# Nuxt registers the `vue-router/volar/sfc-route-blocks` plugin in .nuxt/tsconfig.json and vue-tsc resolves it from
+# the project root, so expose Nuxt's own vue-router there (otherwise `nuxt typecheck` logs MODULE_NOT_FOUND).
+publicHoistPattern:
+    -   vue-router
+
 shellEmulator: true
 
 overrides:
