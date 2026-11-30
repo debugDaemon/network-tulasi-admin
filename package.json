@@ -36,6 +36,7 @@
         "@nuxtjs/google-fonts": "3.2.0",
         "@nuxtjs/robots": "7.0.2",
         "@tursodatabase/database": "^0.8.4",
+        "better-auth": "^1.7.29",
         "concurrently": "^10.0.7",
         "drizzle-orm": "1.0.0-rc.6",
         "nuxt": "^4.6.1",

@@ -25,7 +25,9 @@
         "iconify",
         "libsql",
         "lucide",
+        "subsecond",
         "Tulasi",
-        "TURSO"
+        "TURSO",
+        "unixepoch"
     ]
 }
