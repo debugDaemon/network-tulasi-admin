@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Better Auth sends users here when GitHub sign-in fails, as /error?error=<code>.
+// The page explains what went wrong and offers to retry.
 const route = useRoute();
 const authStore = useAuthStore();
 
@@ -9,6 +11,7 @@ const code = computed(() => {
 });
 const message = computed(() => describeAuthError(code.value));
 
+// Use the error title as the browser tab title, and keep this page out of search engines.
 useSeoMeta({
     title: () => message.value.title,
     robots: "noindex, nofollow"
@@ -17,6 +20,7 @@ useSeoMeta({
 
 <template>
     <section class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-16">
+        <!-- daisyUI alert. The `daisy` class restores daisyUI's colours inside the Nuxt UI scope (see main.css). -->
         <div
             role="alert"
             class="daisy alert alert-vertical sm:alert-horizontal"
@@ -47,6 +51,7 @@ useSeoMeta({
             </UButton>
         </div>
 
+        <!-- The raw code helps when reporting the problem -->
         <p v-if="code" class="text-center text-xs opacity-60">
             Error code: {{ code }}
         </p>

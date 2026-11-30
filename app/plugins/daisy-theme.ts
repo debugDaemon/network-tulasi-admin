@@ -4,6 +4,8 @@ const daisyThemes = {
     dark: "black"
 } as const;
 
+// Sets <html data-theme="..."> so daisyUI follows Nuxt's light/dark mode. Because the value is computed,
+// it updates as soon as the mode changes. Anything unexpected falls back to the dark theme.
 export default defineNuxtPlugin(() => {
     const colorMode = useColorMode();
 

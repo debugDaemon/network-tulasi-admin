@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
 
+// Dropdown linking to the other official Nuxt UI templates. Kept from the starter template;
+// currently unused (its tag is commented out in Header.vue).
 const items: DropdownMenuItem[] = [{
     label: "Starter",
     to: "https://starter-template.nuxt.dev/",
@@ -38,6 +40,7 @@ const items: DropdownMenuItem[] = [{
 </script>
 
 <template>
+    <!-- `open` is true while the menu is shown; it tints the button and flips the chevron. -->
     <UDropdownMenu
         v-slot="{ open }"
         :modal="false"
