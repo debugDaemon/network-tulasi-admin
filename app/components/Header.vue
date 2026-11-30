@@ -1,9 +1,33 @@
 <script setup lang="ts">
-import type { NavigationMenuItem } from "@nuxt/ui";
+import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 
 const route = useRoute();
-// Pinia store with the signed-in user and the login action (stores/auth.ts)
+// Pinia store with the signed-in user and the login/logout actions (stores/auth.ts)
 const authStore = useAuthStore();
+
+// Account menu opened from the avatar: who is signed in (the name is hidden on small screens), then Log out.
+// Each inner array is a group; the menu draws a separator between groups.
+const accountItems = computed<DropdownMenuItem[][]>(() => {
+    const user = authStore.user;
+    if (!user) {
+        return [];
+    }
+
+    return [
+        [{
+            type: "label",
+            label: user.name,
+            description: user.email,
+            avatar: { src: user.image ?? undefined, alt: user.name }
+        }],
+        [{
+            label: "Log out",
+            icon: "i-lucide-log-out",
+            color: "error",
+            onSelect: authStore.logout
+        }]
+    ];
+});
 
 // Navigation links. `computed` re-evaluates `active` whenever the route changes, so the current link stays highlighted.
 // The link targets are placeholders left from the Nuxt UI starter template; this app has no such pages yet.
@@ -60,13 +84,26 @@ const items = computed<NavigationMenuItem[]>(() => [
             <!-- Light/dark mode switch -->
             <UColorModeButton />
 
-            <!-- Signed in: show the user's GitHub avatar and name (the name is hidden below the `sm` breakpoint) -->
-            <UUser
+            <!-- Signed in: the GitHub avatar and name (name and chevron hidden below the `sm` breakpoint) open the
+                 account menu. A button keeps the trigger keyboard accessible; it spins while logging out. -->
+            <UDropdownMenu
                 v-if="authStore.user"
-                :name="authStore.user.name"
-                :avatar="{ src: authStore.user.image ?? undefined, alt: authStore.user.name }"
-                :ui="{ wrapper: 'hidden sm:block' }"
-            />
+                :items="accountItems"
+                :content="{ align: 'end' }"
+                :ui="{ content: 'min-w-56' }"
+            >
+                <UButton
+                    :label="authStore.user.name"
+                    :avatar="{ src: authStore.user.image ?? undefined, alt: authStore.user.name }"
+                    :aria-label="`Account menu for ${authStore.user.name}`"
+                    trailing-icon="i-lucide-chevron-down"
+                    color="neutral"
+                    variant="ghost"
+                    :loading="authStore.loggingOut"
+                    class="data-[state=open]:bg-elevated"
+                    :ui="{ label: 'hidden sm:block max-w-40', trailingIcon: 'hidden sm:inline-flex' }"
+                />
+            </UDropdownMenu>
 
             <!-- Signed out: start GitHub sign-in; shows a spinner while redirecting -->
             <UButton

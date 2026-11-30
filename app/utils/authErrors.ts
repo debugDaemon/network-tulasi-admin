@@ -1,4 +1,4 @@
-// User-facing messages for GitHub sign-in problems, used by pages/error.vue and the toasts in stores/auth.ts.
+// User-facing messages for GitHub sign-in and log out problems, used by pages/error.vue and the toasts in stores/auth.ts.
 // Functions in utils/ are auto-imported by Nuxt.
 
 export type AuthErrorMessage = {
@@ -106,9 +106,18 @@ export function describeAuthError(code?: string | null): AuthErrorMessage {
     return (code && Object.hasOwn(callbackErrors, code) ? callbackErrors[code] : undefined) ?? fallbackAuthError;
 }
 
-// Messages for a sign-in request that failed before leaving for GitHub.
-export function describeRequestError(failure?: { status?: number; message?: string }): AuthErrorMessage {
-    const title = "GitHub sign-in failed";
+// Toast wording for each request the auth store makes
+const requestActions = {
+    "sign-in": { title: "GitHub sign-in failed", attempts: "sign-in attempts" },
+    "sign-out": { title: "Log out failed", attempts: "log out attempts" }
+};
+
+// Messages for a sign-in request that failed before leaving for GitHub, or a log out request that failed.
+export function describeRequestError(
+    failure?: { status?: number; message?: string },
+    action: keyof typeof requestActions = "sign-in"
+): AuthErrorMessage {
+    const { title, attempts } = requestActions[action];
     const status = failure?.status;
 
     // 403: blocked by the CSRF check (usually a stale page) or by the server
@@ -117,7 +126,7 @@ export function describeRequestError(failure?: { status?: number; message?: stri
     }
     // 429: rate limited
     if (status === 429) {
-        return { title, description: "Too many sign-in attempts. Wait a minute and try again.", tone: "warning", icon: "i-lucide-timer" };
+        return { title, description: `Too many ${attempts}. Wait a minute and try again.`, tone: "warning", icon: "i-lucide-timer" };
     }
     // 5xx: server error
     if (status && status >= 500) {

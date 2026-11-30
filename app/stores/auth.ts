@@ -16,6 +16,8 @@ const betterAuthCookie = /^(?:__Secure-)?better-auth\./;
 // Written as a "setup store": refs become state, computeds become getters, functions become actions.
 export const useAuthStore = defineStore("auth", () => {
     const toast = useToast();
+    // Kept so logout can navigate after an await, when the Nuxt context is no longer implicit
+    const nuxtApp = useNuxtApp();
     // CSRF settings from the @csrf-armor/nuxt module, needed by csrfFetch below
     const csrfConfig = useRuntimeConfig().public.csrfArmor;
     // The incoming HTTP request during server rendering; undefined in the browser
@@ -25,12 +27,14 @@ export const useAuthStore = defineStore("auth", () => {
 
     // True from the click until the browser leaves for GitHub, or until the attempt fails.
     const loading = ref(false);
+    // True while the log out request and the redirect to the landing page are in progress.
+    const loggingOut = ref(false);
 
     // The signed-in user, or null when logged out. Resolved during SSR by the auth-session plugin.
     const user = ref<AuthUser | null>(null);
     const loggedIn = computed(() => user.value !== null);
 
-    // Created on first use so nothing is instantiated during SSR; login only runs from the browser.
+    // Created on first use so nothing is instantiated during SSR; login and logout only run from the browser.
     let client: ReturnType<typeof createAuthClient> | undefined;
 
     function getClient() {
@@ -43,9 +47,9 @@ export const useAuthStore = defineStore("auth", () => {
         return client;
     }
 
-    // Show a toast explaining why sign-in could not start (messages come from utils/authErrors.ts).
-    function notifyFailure(failure?: { status?: number; message?: string }) {
-        const { title, description, tone, icon } = describeRequestError(failure);
+    // Show a toast explaining why sign-in could not start or log out failed (messages come from utils/authErrors.ts).
+    function notifyFailure(failure?: { status?: number; message?: string }, action: "sign-in" | "sign-out" = "sign-in") {
+        const { title, description, tone, icon } = describeRequestError(failure, action);
         toast.add({ title, description, icon, color: tone });
     }
 
@@ -84,6 +88,32 @@ export const useAuthStore = defineStore("auth", () => {
         });
     }
 
+    // Better Auth deletes the session row and clears the session cookie, then the app returns to the landing page.
+    // If the request fails the session may still be valid, so the user stays signed in and a toast explains why.
+    async function logout() {
+        if (loggingOut.value) {
+            return;
+        }
+
+        loggingOut.value = true;
+
+        try {
+            const { error } = await getClient().signOut();
+
+            if (error) {
+                notifyFailure(error, "sign-out");
+                return;
+            }
+
+            user.value = null;
+            await nuxtApp.runWithContext(() => navigateTo("/"));
+        } catch {
+            notifyFailure(undefined, "sign-out");
+        } finally {
+            loggingOut.value = false;
+        }
+    }
+
     // During SSR the request's cookie is forwarded and any refreshed Better Auth cookie is passed on to the browser,
     // so the session keeps sliding without a client round trip. Any failure is treated as logged out.
     async function fetchSession() {
@@ -116,7 +146,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     // Everything returned here is public on the store, e.g. `authStore.user`.
-    return { loading, user, loggedIn, login, fetchSession };
+    return { loading, loggingOut, user, loggedIn, login, logout, fetchSession };
 });
 
 // Dev only: lets Vite hot-reload this store without a full page refresh.
