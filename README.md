@@ -88,6 +88,10 @@ mounted at `server/api/auth/[...all].ts`.
   session cookie, then navigates to the landing page (`/`). While the request runs,
   the avatar button shows a spinner. If it fails, a "Log out failed" toast appears
   and the user stays signed in on the current page.
+- Protected routes: pages that require sign-in opt in with
+  `definePageMeta({ middleware: "auth" })` (currently `/home`). `app/middleware/auth.ts`
+  redirects guests to the landing page (`/`), on the server for a direct visit and in
+  the browser for client-side navigation.
 - `tests/auth-status.spec.ts` seeds a user and session into the database from
   `.env` (deleted after each test), so `pnpm dev:db` must be running.
 

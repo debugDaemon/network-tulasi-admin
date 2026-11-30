@@ -69,7 +69,7 @@ test("The navbar shows a Login button that starts GitHub sign-in when logged out
         await route.fulfill({ json: { url: githubAuthorizeUrl, redirect: true } });
     });
 
-    await goto("/home", { waitUntil: "hydration" });
+    await goto("/about", { waitUntil: "hydration" });
     const navbar = page.getByRole("banner");
     await expect(navbar.getByRole("img")).toHaveCount(0);
 
@@ -143,8 +143,17 @@ test("Log out ends the session and returns to the landing page", async ({ page, 
     expect(rows[0]!.sessions).toBe(0);
     expect((await context.cookies()).map(cookie => cookie.name)).not.toContain("better-auth.session_token");
 
+    // The session is gone, so the protected page now sends the guest back to the landing page.
     await goto("/home", { waitUntil: "hydration" });
-    await expect(page.getByRole("banner").getByRole("button", { name: "Login", exact: true })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
+});
+
+test("A guest opening a protected route is redirected to the landing page", async ({ page, goto }) => {
+    await goto("/home", { waitUntil: "hydration" });
+
+    expect(new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("dialog", { name: "Privacy & preferences" })).toBeVisible();
+    await expect(page.getByText("Welcome to the Home Page")).toHaveCount(0);
 });
 
 test("A failed log out keeps the user signed in and explains why", async ({ page, context, baseURL, goto }) => {
