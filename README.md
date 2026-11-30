@@ -52,7 +52,7 @@ number of call-to-action buttons can bind `authStore.loading` and call
 `authStore.login`. The Better Auth handler is mounted at
 `server/api/auth/[...all].ts`.
 
-- Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET` and
+- Set `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET` and
   `BETTER_AUTH_URL` in `.env`.
 - Register `${BETTER_AUTH_URL}/api/auth/callback/github` as the GitHub OAuth
   app's authorization callback URL.
