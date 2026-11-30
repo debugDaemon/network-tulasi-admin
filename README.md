@@ -75,13 +75,25 @@ mounted at `server/api/auth/[...all].ts`.
   `errorCallbackURL` and `onAPIError.errorURL` in `lib/auth.ts` point at `/error`.
 - Status: when logged in, the navbar shows the GitHub profile picture and display
   name (avatar only below the `sm` breakpoint); when logged out it shows **Login**.
-  `app/plugins/auth-session.ts` resolves the session once during SSR through
-  `authStore.fetchSession()` (`GET /api/auth/get-session` with the request's
-  cookie and the visitor's IP as `x-forwarded-for`, so Better Auth's per-IP rate
-  limit does not lump every SSR lookup into one bucket), so the first paint is
-  already correct and the client hydrates `user`
-  from the payload. Refreshed `better-auth.*` cookies from that call are forwarded
-  to the browser so the session keeps sliding; any failure counts as logged out.
+  The session is checked on the server, in-process, by
+  `getAuthSession(event)` in `server/utils/auth-session.ts`, which calls Better
+  Auth's `auth.api.getSession` at most once per request (no internal HTTP round
+  trip). `server/middleware/auth-session.ts` exposes it lazily as
+  `event.context.getAuthSession`, so assets and `/api/auth/*` requests never
+  query the database. During SSR, `app/plugins/auth-session.ts` calls
+  `authStore.fetchSession()`, which reads that context, so the first paint is
+  already correct. App code never imports `lib/auth` or server utilities.
+  Pinia hydrates only the UI's user fields (name, email and image), never session
+  tokens. Nuxt's `callOnce` reuses both signed-in and anonymous results, so
+  hydration makes **zero client `/api/auth/get-session` requests**. Browser
+  lookups (client-only rendering and protected-page navigations) call
+  `GET /api/auth/get-session` with a 10-second timeout and no automatic retries.
+  Cookies that Better Auth refreshes during the check are forwarded to the
+  browser so the session keeps sliding. Any response that reads the session is
+  marked `private, no-store`. Concurrent browser lookups share one request.
+  An unavailable auth service shows a generic, retryable 503 error instead of
+  silently logging the user out; only a missing session (including one deleted
+  while being renewed) is treated as logged out.
 - Logout: clicking the avatar opens an account menu with the user's avatar, name
   and email, then a red **Log out** item with a logout icon. `authStore.logout()`
   calls `POST /api/auth/sign-out`, which deletes the session row and clears the
@@ -91,7 +103,13 @@ mounted at `server/api/auth/[...all].ts`.
 - Protected routes: pages that require sign-in opt in with
   `definePageMeta({ middleware: "auth" })` (currently `/home`). `app/middleware/auth.ts`
   redirects guests to the landing page (`/`), on the server for a direct visit and in
-  the browser for client-side navigation.
+  the browser for client-side navigation. Later client-side visits to protected
+  pages revalidate the session to detect expiry or revocation (including logout
+  in another tab); the initial hydration does not. There is no background polling
+  or focus-triggered lookup. This middleware controls navigation, not API
+  authorization: protected server endpoints must call
+  `const { user } = await requireAuthSession(event)`, which returns 401 for
+  guests and reuses the request's session lookup.
 - `tests/auth-status.spec.ts` seeds a user and session into the database from
   `.env` (deleted after each test), so `pnpm dev:db` must be running.
 

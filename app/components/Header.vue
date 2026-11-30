@@ -5,8 +5,8 @@ const route = useRoute();
 // Pinia store with the signed-in user and the login/logout actions (stores/auth.ts)
 const authStore = useAuthStore();
 
-// Account menu opened from the avatar: who is signed in (the name is hidden on small screens), then Log out.
-// Each inner array is a group; the menu draws a separator between groups.
+// The avatar button hides the user's name on small screens; this menu still shows their name and email,
+// followed by Log out. Each inner array is a group, with a separator between groups.
 const accountItems = computed<DropdownMenuItem[][]>(() => {
     const user = authStore.user;
     if (!user) {

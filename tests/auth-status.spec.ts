@@ -28,6 +28,7 @@ const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: proce
 const seededEmails: string[] = [];
 
 // Inserts a GitHub-like user with a live session and hands the browser the signed cookie Better Auth expects.
+// Returns the email and token so tests can inspect the account menu and verify whether logout removed the session.
 async function signIn(context: BrowserContext, baseURL: string, name: string) {
     const email = `auth-status-${randomUUID()}@example.test`;
     seededEmails.push(email);
@@ -69,6 +70,7 @@ test("The navbar shows a Login button that starts GitHub sign-in when logged out
         await route.fulfill({ json: { url: githubAuthorizeUrl, redirect: true } });
     });
 
+    // Use a public page: /home is protected and would redirect this logged-out test to the landing page.
     await goto("/about", { waitUntil: "hydration" });
     const navbar = page.getByRole("banner");
     await expect(navbar.getByRole("img")).toHaveCount(0);
@@ -87,6 +89,82 @@ test("The navbar shows the GitHub avatar and display name when logged in", async
     await expect(navbar.getByRole("img", { name: "Octo Cat" })).toHaveAttribute("src", githubAvatarUrl);
     await expect(navbar.getByText("Octo Cat", { exact: true })).toBeVisible();
     await expect(navbar.getByRole("button", { name: "Login" })).toHaveCount(0);
+});
+
+test("SSR sessions hydrate without a client lookup and revalidate on protected navigation", async ({ page, context, baseURL, goto }) => {
+    await page.route("https://tulasi.network/**", route => route.fulfill({ contentType: "text/plain", body: "Preview fixture" }));
+    const sessionRequests: string[] = [];
+    const hydrationWarnings: string[] = [];
+    page.on("request", (request) => {
+        if (new URL(request.url()).pathname === "/api/auth/get-session") {
+            sessionRequests.push(request.method());
+        }
+    });
+    page.on("console", (message) => {
+        if (/hydration.*mismatch/i.test(message.text())) {
+            hydrationWarnings.push(message.text());
+        }
+    });
+
+    const guestResponse = await goto("/about", { waitUntil: "hydration" });
+    const guestHeader = (await guestResponse!.text()).match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    expect(guestHeader).toContain("Login");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Login", exact: true })).toBeVisible();
+    expect(sessionRequests).toEqual([]);
+
+    const { token } = await signIn(context, baseURL!, "SSR Session Fixture");
+    // A still-valid session old enough for Better Auth's sliding refresh.
+    await db.execute({
+        sql: "UPDATE session SET expires_at = ? WHERE token = ?",
+        args: [Date.now() + 5 * 24 * 60 * 60 * 1000, token]
+    });
+
+    const signedInResponse = await goto("/home", { waitUntil: "hydration" });
+    const html = await signedInResponse!.text();
+    const signedInHeader = html.match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    expect(signedInHeader).toContain("Account menu for SSR Session Fixture");
+    expect(signedInHeader).not.toContain(">Login<");
+    expect(html).not.toContain(token);
+    expect(signedInResponse!.headers()["cache-control"]).toBe("private, no-store");
+    const sessionCookie = (await signedInResponse!.headersArray())
+        .find(header => header.name.toLowerCase() === "set-cookie" && header.value.startsWith("better-auth.session_token="));
+    expect(sessionCookie?.value).toMatch(/;\s*HttpOnly\b/i);
+    expect((await context.cookies()).find(cookie => cookie.name === "better-auth.session_token")?.expires)
+        .toBeGreaterThan(Date.now() / 1000 + 6 * 24 * 60 * 60);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Account menu for SSR Session Fixture" })).toBeVisible();
+    expect(sessionRequests).toEqual([]);
+
+    // Use Nuxt's dev-exposed router because the placeholder header has no link to /home yet.
+    await page.evaluate(() => {
+        if (!window.useNuxtApp) {
+            throw new Error("Nuxt app is not available");
+        }
+        return window.useNuxtApp().$router.push("/about");
+    });
+    await page.waitForURL(new URL("/about", baseURL).href);
+    expect(sessionRequests).toEqual([]);
+
+    await db.execute({ sql: "DELETE FROM session WHERE token = ?", args: [token] });
+    await page.evaluate(() => {
+        if (!window.useNuxtApp) {
+            throw new Error("Nuxt app is not available");
+        }
+        return window.useNuxtApp().$router.push("/home");
+    });
+    await page.waitForURL(new URL("/", baseURL).href);
+    await expect(page.getByRole("dialog", { name: "Privacy & preferences" })).toBeVisible();
+    expect(sessionRequests).toEqual(["GET"]);
+
+    const expired = await signIn(context, baseURL!, "Expired Session Fixture");
+    await db.execute({
+        sql: "UPDATE session SET expires_at = ? WHERE token = ?",
+        args: [Date.now() - 1000, expired.token]
+    });
+    await goto("/home", { waitUntil: "hydration" });
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect((await context.cookies()).map(cookie => cookie.name)).not.toContain("better-auth.session_token");
+    expect(sessionRequests).toEqual(["GET"]);
+    expect(hydrationWarnings).toEqual([]);
 });
 
 test("The navbar keeps only the avatar on small screens", async ({ page, context, baseURL, goto }) => {
@@ -171,6 +249,7 @@ test("A failed log out keeps the user signed in and explains why", async ({ page
     await expect(trigger).toBeEnabled();
     expect(new URL(page.url()).pathname).toBe("/home");
 
+    // The failed request must leave the server session intact.
     const { rows } = await db.execute({ sql: "SELECT count(*) AS sessions FROM session WHERE token = ?", args: [token] });
     expect(rows[0]!.sessions).toBe(1);
 });
