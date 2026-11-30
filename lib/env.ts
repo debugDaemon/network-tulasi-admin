@@ -8,7 +8,9 @@ const EnvSchema = z.object({
     TURSO_DATABASE_URL: z.url(),
     TURSO_AUTH_TOKEN: z.string(),
     BETTER_AUTH_SECRET: z.string(),
-    BETTER_AUTH_URL: z.url()
+    BETTER_AUTH_URL: z.url(),
+    GITHUB_CLIENT_ID: z.string(),
+    GITHUB_CLIENT_SECRET: z.string()
 });
 
 export type Env = z.infer<typeof EnvSchema>;

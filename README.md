@@ -43,6 +43,36 @@ SQLite defaults both `createdAt` and `updatedAt` to the current time. On update,
 Drizzle refreshes `updatedAt` unless explicitly supplied; raw SQL updates must
 set it themselves.
 
+## Authentication (GitHub)
+
+The landing page's **Authenticate** button signs in with GitHub through
+[Better Auth](https://www.better-auth.com). The Pinia store in `app/stores/auth.ts`
+(`useAuthStore`) owns the client, a `loading` state and a `login()` action, so any
+number of call-to-action buttons can bind `authStore.loading` and call
+`authStore.login`. The Better Auth handler is mounted at
+`server/api/auth/[...all].ts`.
+
+- Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET` and
+  `BETTER_AUTH_URL` in `.env`.
+- Register `${BETTER_AUTH_URL}/api/auth/callback/github` as the GitHub OAuth
+  app's authorization callback URL.
+- Browse the app through the exact `BETTER_AUTH_URL` host (for example
+  `http://localhost:3000`, not `127.0.0.1`), otherwise the OAuth state cookie is
+  not sent back on the callback.
+- The auth client sends the `@csrf-armor/nuxt` token in the `x-csrf-token`
+  header; the CSRF middleware rejects `/api/auth/*` POSTs without it.
+- After a successful sign-in GitHub redirects to `/home`.
+- `loading` stays `true` from the click until the browser leaves for GitHub, so
+  the button shows its spinner for the whole redirect; it is cleared only when
+  the attempt fails.
+- Errors: a request that fails before leaving for GitHub (CSRF 403, rate limit,
+  server error, offline) shows a toast. A failure after GitHub redirects back
+  (declined authorization, expired state, unverified email, ...) lands on
+  `/error?error=<code>`, which `app/pages/error.vue` renders as an alert with a
+  retry button. `app/utils/authErrors.ts` maps each code to its message; unknown
+  codes get a generic message and `error_description` is never rendered. Both
+  `errorCallbackURL` and `onAPIError.errorURL` in `lib/auth.ts` point at `/error`.
+
 ## Development Server
 
 Start the development server on `http://localhost:3000`:
