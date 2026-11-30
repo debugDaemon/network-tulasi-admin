@@ -35,6 +35,14 @@ Make sure to install the dependencies:
 pnpm install
 ```
 
+## Database timestamps
+
+Pass JavaScript `Date` values to Drizzle for all timestamps, including event
+and expiry times. SQLite stores them as integer Unix milliseconds. On insert,
+SQLite defaults both `createdAt` and `updatedAt` to the current time. On update,
+Drizzle refreshes `updatedAt` unless explicitly supplied; raw SQL updates must
+set it themselves.
+
 ## Development Server
 
 Start the development server on `http://localhost:3000`:

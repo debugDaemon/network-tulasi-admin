@@ -6,7 +6,9 @@ const EnvSchema = z.object({
     // Define your environment variables schema here
     NODE_ENV: z.enum(["development", "production", "test"]),
     TURSO_DATABASE_URL: z.url(),
-    TURSO_AUTH_TOKEN: z.string()
+    TURSO_AUTH_TOKEN: z.string(),
+    BETTER_AUTH_SECRET: z.string(),
+    BETTER_AUTH_URL: z.url()
 });
 
 export type Env = z.infer<typeof EnvSchema>;
