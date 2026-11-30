@@ -1,6 +1,5 @@
 import { csrfFetch } from "@csrf-armor/nuxt/client";
 import { createAuthClient } from "better-auth/vue";
-import { appendResponseHeader, getRequestIP } from "h3";
 
 // The user fields the UI needs, copied from Better Auth's session response
 export type AuthUser = {
@@ -8,9 +7,6 @@ export type AuthUser = {
     email: string;
     image?: string | null;
 };
-
-// Better Auth's own cookies (session token, cached session, "don't remember me"), with or without the HTTPS prefix.
-const betterAuthCookie = /^(?:__Secure-)?better-auth\./;
 
 // Pinia store for sign-in state. Use it anywhere with `const authStore = useAuthStore()` (auto-imported).
 // Written as a "setup store": refs become state, computeds become getters, functions become actions.
@@ -22,8 +18,6 @@ export const useAuthStore = defineStore("auth", () => {
     const csrfConfig = useRuntimeConfig().public.csrfArmor;
     // The incoming HTTP request during server rendering; undefined in the browser
     const requestEvent = useRequestEvent();
-    // The visitor's cookies during server rendering (the browser sends its own cookies, so this is empty there)
-    const requestHeaders = useRequestHeaders(["cookie"]);
 
     // True from the click until the browser leaves for GitHub, or until the attempt fails.
     const loading = ref(false);
@@ -33,6 +27,8 @@ export const useAuthStore = defineStore("auth", () => {
     // The signed-in user, or null when logged out. Resolved during SSR by the auth-session plugin.
     const user = ref<AuthUser | null>(null);
     const loggedIn = computed(() => user.value !== null);
+    let sessionRequest: Promise<void> | undefined;
+    let sessionVersion = 0;
 
     // Created on first use so nothing is instantiated during SSR; login and logout only run from the browser.
     let client: ReturnType<typeof createAuthClient> | undefined;
@@ -105,6 +101,7 @@ export const useAuthStore = defineStore("auth", () => {
                 return;
             }
 
+            sessionVersion++;
             user.value = null;
             await nuxtApp.runWithContext(() => navigateTo("/"));
         } catch {
@@ -114,34 +111,58 @@ export const useAuthStore = defineStore("auth", () => {
         }
     }
 
-    // During SSR the request's cookie is forwarded and any refreshed Better Auth cookie is passed on to the browser,
-    // so the session keeps sliding without a client round trip. Any failure is treated as logged out.
-    async function fetchSession() {
-        // Better Auth rate-limits per client IP; without it, every SSR lookup in production would share one bucket.
-        const clientIP = import.meta.server && requestEvent
-            ? getRequestIP(requestEvent, { xForwardedFor: true })
-            : undefined;
+    // Keep request state inside this store: sharing it across SSR requests could leak one visitor's session to another.
+    function fetchSession() {
+        sessionRequest ??= resolveSession().finally(() => {
+            sessionRequest = undefined;
+        });
+        return sessionRequest;
+    }
 
-        try {
-            const response = await $fetch.raw<{ user: AuthUser } | null>("/api/auth/get-session", {
-                headers: clientIP ? { ...requestHeaders, "x-forwarded-for": clientIP } : requestHeaders
-            });
+    // During SSR, server/middleware/auth-session.ts asks Better Auth directly: no HTTP request, and the same lookup
+    // also serves API handlers, marks the page `private, no-store` and forwards renewed session cookies.
+    // The browser has no server context, so it asks over HTTP and sends its own cookies.
+    function readSession(): Promise<{ user: AuthUser } | null> {
+        if (requestEvent) {
+            const getAuthSession = requestEvent.context.getAuthSession;
 
-            if (import.meta.server && requestEvent) {
-                for (const cookie of response.headers.getSetCookie()) {
-                    if (betterAuthCookie.test(cookie)) {
-                        appendResponseHeader(requestEvent, "set-cookie", cookie);
-                    }
-                }
+            if (!getAuthSession) {
+                throw new Error("server/middleware/auth-session.ts did not run for this request");
             }
 
-            // No session means a null body; keep only the fields AuthUser needs.
-            const sessionUser = response._data?.user;
+            return getAuthSession();
+        }
+
+        return $fetch("/api/auth/get-session", { retry: 0, timeout: 10000 });
+    }
+
+    async function resolveSession() {
+        const version = sessionVersion;
+
+        try {
+            const session = await readSession();
+
+            // A response started before a successful logout must not restore the signed-in UI.
+            if (version !== sessionVersion) {
+                return;
+            }
+
+            // No session means null; keep only the fields AuthUser needs.
+            const sessionUser = session?.user;
             user.value = sessionUser
                 ? { name: sessionUser.name, email: sessionUser.email, image: sessionUser.image }
                 : null;
         } catch {
-            user.value = null;
+            if (version !== sessionVersion) {
+                return;
+            }
+            // An unavailable auth service is not an anonymous session. Keep the last known user and fail closed.
+            throw createError({
+                statusCode: 503,
+                statusMessage: "Session verification unavailable",
+                message: "We could not verify your session. Please reload the page to try again.",
+                fatal: true
+            });
         }
     }
 
