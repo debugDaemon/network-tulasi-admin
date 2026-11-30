@@ -3,6 +3,7 @@ definePageMeta({
     fitViewport: true
 });
 const landingEntered = useState("landing-welcome-dismissed", () => false);
+const authStore = useAuthStore();
 </script>
 
 <template>
@@ -30,12 +31,12 @@ const landingEntered = useState("landing-welcome-dismissed", () => false);
                 size: 'xl',
             }, {
                 label: 'Authenticate',
-                to: 'https://github.com/nuxt-ui-templates/starter',
-                target: '_blank',
                 icon: 'i-simple-icons-github',
                 size: 'xl',
                 color: 'neutral',
                 variant: 'subtle',
+                loading: authStore.loading,
+                onClick: authStore.login,
             }]"
         >
             <template #title>

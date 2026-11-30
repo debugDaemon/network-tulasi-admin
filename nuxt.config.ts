@@ -11,7 +11,8 @@ export default defineNuxtConfig({
         "@csrf-armor/nuxt",
         "@nuxtjs/google-fonts",
         "@nuxtjs/robots",
-        "@nuxt/icon/module"
+        "@nuxt/icon/module",
+        "@pinia/nuxt"
     ],
 
     devtools: {
