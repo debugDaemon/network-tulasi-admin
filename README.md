@@ -46,9 +46,10 @@ set it themselves.
 ## Authentication (GitHub)
 
 The landing page's **Authenticate** button and the navbar's **Login** button sign in
-with GitHub through [Better Auth](https://www.better-auth.com). The Pinia store in
-`app/stores/auth.ts` (`useAuthStore`) owns the client, a `loading` state, a
-`login()` action and the signed-in `user`, so any number of call-to-action buttons
+with GitHub through [Better Auth](https://www.better-auth.com), and the navbar's
+account menu logs out. The Pinia store in `app/stores/auth.ts` (`useAuthStore`) owns
+the client, a `loading` state, a `login()` action, a `logout()` action with its
+`loggingOut` state, and the signed-in `user`, so any number of call-to-action buttons
 can bind `authStore.loading` and call `authStore.login`. The Better Auth handler is
 mounted at `server/api/auth/[...all].ts`.
 
@@ -81,6 +82,12 @@ mounted at `server/api/auth/[...all].ts`.
   already correct and the client hydrates `user`
   from the payload. Refreshed `better-auth.*` cookies from that call are forwarded
   to the browser so the session keeps sliding; any failure counts as logged out.
+- Logout: clicking the avatar opens an account menu with the user's avatar, name
+  and email, then a red **Log out** item with a logout icon. `authStore.logout()`
+  calls `POST /api/auth/sign-out`, which deletes the session row and clears the
+  session cookie, then navigates to the landing page (`/`). While the request runs,
+  the avatar button shows a spinner. If it fails, a "Log out failed" toast appears
+  and the user stays signed in on the current page.
 - `tests/auth-status.spec.ts` seeds a user and session into the database from
   `.env` (deleted after each test), so `pnpm dev:db` must be running.
 

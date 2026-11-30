@@ -38,4 +38,11 @@ describe("describeRequestError", () => {
     it("reports an unreachable server when the request never got a response", () => {
         expect(describeRequestError().description).toContain("could not reach the server");
     });
+
+    it("words a failed log out request as a log out failure", () => {
+        const message = describeRequestError({ status: 429 }, "sign-out");
+        expect(message.title).toBe("Log out failed");
+        expect(message.description).toContain("Too many log out attempts");
+        expect(describeRequestError({ status: 500 }).title).toBe("GitHub sign-in failed");
+    });
 });

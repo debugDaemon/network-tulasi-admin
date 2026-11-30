@@ -44,6 +44,7 @@ async function signIn(context: BrowserContext, baseURL: string, name: string) {
 
     const signature = createHmac("sha256", process.env.BETTER_AUTH_SECRET!).update(token).digest("base64");
     await context.addCookies([{ name: "better-auth.session_token", value: encodeURIComponent(`${token}.${signature}`), url: baseURL }]);
+    return { email, token };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -90,11 +91,77 @@ test("The navbar shows the GitHub avatar and display name when logged in", async
 
 test("The navbar keeps only the avatar on small screens", async ({ page, context, baseURL, goto }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(context, baseURL!, "Octo Cat");
+    const { email } = await signIn(context, baseURL!, "Octo Cat");
 
     await goto("/home", { waitUntil: "hydration" });
     const navbar = page.getByRole("banner");
 
     await expect(navbar.getByRole("img", { name: "Octo Cat" })).toBeVisible();
     await expect(navbar.getByText("Octo Cat", { exact: true })).toBeHidden();
+
+    // The hidden name is still reachable from the account menu.
+    await navbar.getByRole("button", { name: "Account menu for Octo Cat" }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByText("Octo Cat", { exact: true })).toBeVisible();
+    await expect(menu.getByText(email, { exact: true })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Log out" })).toBeInViewport();
+});
+
+test("Clicking the avatar opens an account menu with a Log out option", async ({ page, context, baseURL, goto }) => {
+    const { email } = await signIn(context, baseURL!, "Octo Cat");
+
+    await goto("/home", { waitUntil: "hydration" });
+    const trigger = page.getByRole("banner").getByRole("button", { name: "Account menu for Octo Cat" });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    await trigger.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByText("Octo Cat", { exact: true })).toBeVisible();
+    await expect(menu.getByText(email, { exact: true })).toBeVisible();
+
+    const logOut = menu.getByRole("menuitem", { name: "Log out" });
+    await expect(logOut).toBeVisible();
+    await expect(logOut.locator("[data-slot='itemLeadingIcon']")).toHaveClass(/\bi-lucide:log-out\b/);
+    await expect(logOut.locator("[data-slot='itemLeadingIcon']")).toBeVisible();
+});
+
+test("Log out ends the session and returns to the landing page", async ({ page, context, baseURL, goto }) => {
+    const { token } = await signIn(context, baseURL!, "Octo Cat");
+
+    await goto("/home", { waitUntil: "hydration" });
+    await page.getByRole("banner").getByRole("button", { name: "Account menu for Octo Cat" }).click();
+    await page.getByRole("menuitem", { name: "Log out" }).click();
+
+    await page.waitForURL(new URL("/", baseURL).href);
+    await expect(page.getByRole("dialog", { name: "Privacy & preferences" })).toBeVisible();
+
+    // Better Auth deleted the session row and the browser no longer holds the session cookie.
+    const { rows } = await db.execute({ sql: "SELECT count(*) AS sessions FROM session WHERE token = ?", args: [token] });
+    expect(rows[0]!.sessions).toBe(0);
+    expect((await context.cookies()).map(cookie => cookie.name)).not.toContain("better-auth.session_token");
+
+    await goto("/home", { waitUntil: "hydration" });
+    await expect(page.getByRole("banner").getByRole("button", { name: "Login", exact: true })).toBeVisible();
+});
+
+test("A failed log out keeps the user signed in and explains why", async ({ page, context, baseURL, goto }) => {
+    const { token } = await signIn(context, baseURL!, "Octo Cat");
+    await page.route("**/api/auth/sign-out", route => route.fulfill({ status: 500, json: { message: "raw server text" } }));
+
+    await goto("/home", { waitUntil: "hydration" });
+    const trigger = page.getByRole("banner").getByRole("button", { name: "Account menu for Octo Cat" });
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "Log out" }).click();
+
+    // Exact matching skips the toast's hidden aria-live announcer, which repeats the title and description.
+    await expect(page.getByText("Log out failed", { exact: true })).toBeVisible();
+    await expect(page.getByText("Our server hit a problem. Please try again in a moment.", { exact: true })).toBeVisible();
+    await expect(trigger).toBeEnabled();
+    expect(new URL(page.url()).pathname).toBe("/home");
+
+    const { rows } = await db.execute({ sql: "SELECT count(*) AS sessions FROM session WHERE token = ?", args: [token] });
+    expect(rows[0]!.sessions).toBe(1);
 });
