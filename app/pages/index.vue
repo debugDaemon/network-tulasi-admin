@@ -34,6 +34,7 @@ const authStore = useAuthStore();
             }"
             :links="[{
                 label: 'Login',
+                class: 'home-login-cta',
                 to: 'https://ui.nuxt.com/docs/getting-started/installation/nuxt',
                 target: '_blank',
                 trailingIcon: 'i-lucide-arrow-right',
@@ -121,6 +122,10 @@ const authStore = useAuthStore();
 [data-home-shell] {
     position: relative;
     isolation: isolate;
+    --home-strip-color: var(--color-tulasi);
+    --home-strip-gradient: linear-gradient(90deg, transparent 0%, var(--home-strip-color) 50%, transparent 100%);
+    --home-cta-gradient: radial-gradient(ellipse 85% 140% at 100% 50%, var(--home-strip-color), transparent);
+    --home-cta-overlay: transparent;
 
     @media (min-width: 480px) and (max-width: 1023px) {
         height: auto;
@@ -138,7 +143,6 @@ const authStore = useAuthStore();
     background:
         radial-gradient(120% 82% at 50% 0%, rgb(14 165 233 / 30%) 0%, rgb(56 189 248 / 16%) 52%, transparent 100%),
         linear-gradient(180deg, rgb(59 130 246 / 14%) 0%, transparent 70%);
-    --home-strip-color: var(--color-tulasi);
 
     // Edge strip along the header seam: brightest at the center, fading out toward both sides.
     &::before {
@@ -147,17 +151,49 @@ const authStore = useAuthStore();
         inset-inline: 0;
         top: 0;
         height: 2px;
-        background: linear-gradient(90deg, transparent 0%, var(--home-strip-color) 50%, transparent 100%);
+        background: var(--home-strip-gradient);
     }
 }
 
 // Dimmer glow and a lighter strip in dark mode
-.dark [data-home-hero-gradient] {
+.dark [data-home-shell] {
     --home-strip-color: rgb(96 165 250);
+    --home-cta-overlay: color-mix(in srgb, var(--color-tulasi-deep) 35%, transparent);
+}
 
+.dark [data-home-hero-gradient] {
     background:
         radial-gradient(120% 82% at 50% 0%, rgb(3 105 161 / 24%) 0%, rgb(14 116 144 / 14%) 52%, transparent 100%),
         linear-gradient(180deg, rgb(37 99 235 / 10%) 0%, transparent 70%);
+}
+
+[data-home-hero] {
+    :deep([data-slot="links"] > .home-login-cta) {
+        color: white;
+        background-color: var(--color-tulasi-deep);
+        background-image: linear-gradient(var(--home-cta-overlay), var(--home-cta-overlay)), var(--home-cta-gradient);
+
+        &:hover {
+            --home-cta-overlay: color-mix(in srgb, var(--color-tulasi-deep) 10%, transparent);
+        }
+
+        &:active {
+            --home-cta-overlay: color-mix(in srgb, var(--color-tulasi-deep) 15%, transparent);
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--color-tulasi);
+            outline-offset: 2px;
+        }
+    }
+}
+
+.dark [data-home-hero] :deep([data-slot="links"] > .home-login-cta:hover) {
+    --home-cta-overlay: color-mix(in srgb, var(--color-tulasi-deep) 40%, transparent);
+}
+
+.dark [data-home-hero] :deep([data-slot="links"] > .home-login-cta:active) {
+    --home-cta-overlay: color-mix(in srgb, var(--color-tulasi-deep) 45%, transparent);
 }
 
 // Scope responsive hero adjustments to the home page.

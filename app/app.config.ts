@@ -3,7 +3,7 @@ export default defineAppConfig({
     ui: {
         // Tailwind palette names Nuxt UI uses for its `primary` and `neutral` colours (buttons, badges, borders...)
         colors: {
-            primary: "amber",
+            primary: "blue",
             neutral: "slate"
         }
     }
